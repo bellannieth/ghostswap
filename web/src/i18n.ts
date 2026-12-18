@@ -127,12 +127,6 @@ export const ZH: Record<string, string> = {
   'Local node': '本地节点',
   'BSC Testnet': 'BSC 测试网',
   'Switch language': '切换语言',
-  'Trade where bots <span class="redact">can\'t</span> see.': '在机器人<span class="redact">看不见</span>的地方交易。',
-  'Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.':
-    '你的订单在浏览器中加密，并在密封批次中结算。没人知道你是买是卖、交易多少，因此没人能夹击你，也没人能猎杀你的止损。',
-  'Amounts and direction encrypted with Zama FHE': '数量和方向均由 Zama FHE 加密',
-  'Opposite orders match at spot price, with no fee': '反向订单按现价撮合，零手续费',
-  'Stop-loss and take-profit prices stay hidden': '止损和止盈价格全程隐藏',
 
   // trade card
   Trade: '交易',
@@ -275,11 +269,111 @@ export const ZH: Record<string, string> = {
   'Connecting to Binance… a QR code will appear.': '正在连接币安… 二维码即将出现。',
   "Couldn't reach Binance's connection service. Try again, or open this page in the Binance app.":
     '无法连接币安的连接服务。请重试，或在币安 App 中打开本页面。',
-  'Ghost Swap never asks for your seed phrase or private key.': 'Ghost Swap 绝不会索要你的助记词或私钥。',
+  'Ghost Agent never asks for your seed phrase or private key.': 'Ghost Agent 绝不会索要你的助记词或私钥。',
 
   'Copy address': '复制地址',
   Disconnect: '断开连接',
   'Address copied.': '地址已复制。',
+
+  // tracks (sidebar + module pages)
+  'Track menu': '赛道菜单',
+  Live: '已上线',
+  Building: '开发中',
+  'Live on BSC Testnet': '已在 BSC 测试网上线',
+  'How Ghost Agent will do it': 'Ghost Agent 的实现方案',
+  'Not live yet. When this module ships, it will run here as a real flow, not a simulation.':
+    '尚未上线。该模块发布后将在此运行真实流程，而非模拟。',
+  'Try Ghost Swap, which is live': '体验已上线的 Ghost Swap',
+  'Confidential onchain finance': '机密链上金融',
+  'Encrypted swaps in sealed batches, plus stop-loss orders nobody can see.':
+    '在密封批次中进行加密兑换，外加无人能看到的止损订单。',
+  'A confidential finance app on BSC Testnet that computes on encrypted data with FHE.':
+    '在 BSC 测试网上使用 FHE 对加密数据进行计算的机密金融应用。',
+  'Network privacy for wallets, apps and agents': '钱包、应用和智能体的网络隐私',
+  'Every request the app makes to BNB Chain goes through the Nym mixnet, with a live routing report.':
+    '应用发往 BNB Chain 的每个请求都经过 Nym 混合网络，并提供实时路由报告。',
+  'Route a BNB Chain app’s traffic through the Nym mixnet and prove it with a routing report.':
+    '让 BNB Chain 应用的流量经过 Nym 混合网络，并用路由报告证明。',
+  'Send RPC and relayer traffic through Nym mix-fetch, with a switch that blocks any clearnet bypass.':
+    '通过 Nym mix-fetch 发送 RPC 和中继流量，并有开关阻止任何明网绕行。',
+  'Publish the report: every flow listed, source IP with and without the mixnet, and latency for three flows.':
+    '发布报告：列出每个流量，对比使用与不使用混合网络时的来源 IP，以及三个流量的延迟。',
+  'Privacy-powered token launches': '隐私驱动的代币发行',
+  'Private fundraising on Flap Pool Launch: contributions stay hidden until the raise closes.':
+    '基于 Flap Pool Launch 的私密募资：募资结束前，所有出资保持隐藏。',
+  'Combine Flap Pool Launch with privacy technology in a working prototype.':
+    '在可运行的原型中将 Flap Pool Launch 与隐私技术结合。',
+  'Contributors commit encrypted amounts; only the total is revealed at the close.':
+    '出资者提交加密金额，结束时只公开总额。',
+  'Private moves, public memes': '私密操作，公开 Meme',
+  'Fair meme launches with sealed, encrypted bids, and trading that hides your intent.':
+    '使用密封加密出价的公平 Meme 发行，以及隐藏交易意图的交易。',
+  'A privacy-powered way to launch, trade or own memecoins on BNB Chain, with verifiable rules.':
+    '在 BNB Chain 上以隐私方式发行、交易或持有 Meme 币，并且规则可验证。',
+  'Sealed bids encrypted with Zama FHE; allocation follows public, auditable rules.':
+    '出价由 Zama FHE 加密密封，分配遵循公开、可审计的规则。',
+  'After launch, trade it through Ghost Swap’s sealed batches so nobody sees your size.':
+    '发行后通过 Ghost Swap 的密封批次交易，没人能看到你的仓位大小。',
+  'Private payments, swaps and yield': '私密支付、兑换与收益',
+  'Private payments on BNB Chain: deposit once, then pay without linking the two.':
+    'BNB Chain 上的私密支付：存入一次，付款时无法与存款关联。',
+  'Use the Privacy Pools v2 SDK for a core operation on BNB Chain.':
+    '在 BNB Chain 上使用 Privacy Pools v2 SDK 完成核心操作。',
+  'Deposit and private withdrawal to any address with the Privacy Pools v2 SDK.':
+    '使用 Privacy Pools v2 SDK 存款，并私密提取到任意地址。',
+  'A simple pay screen for merchants and agents, with what stays private spelled out.':
+    '为商家和智能体提供简洁的支付界面，并写明哪些信息保持私密。',
+
+  // Ghost Agent layout
+  'Source code': '源代码',
+  'Pool on BscScan': '在 BscScan 查看资金池',
+  Links: '链接',
+  Menu: '菜单',
+  'Place a sealed order': '提交密封订单',
+  App: '应用',
+  'Privacy design': '隐私设计',
+  'Track & judging': '赛道与评审',
+  'Prize pool': '奖池',
+  Challenge: '挑战',
+  'Use case': '使用场景',
+  'Trading without being front-run, sandwiched or stop-hunted: amounts, direction and stop prices stay encrypted.':
+    '交易不再被抢跑、夹击或猎杀止损：数量、方向和止损价格全程加密。',
+  'Confidentiality design': '机密性设计',
+  'Per-trader values stay encrypted; only the two batch totals are decrypted, with a KMS proof the contract checks.':
+    '每位交易者的数据保持加密；只有两个批次总量会被解密，并附带合约验证的 KMS 证明。',
+  Functionality: '功能完整性',
+  'Live on BSC Testnet: faucet, sealed orders, ghost orders, settlement, claims and private reveal, tested end to end.':
+    '已在 BSC 测试网上线：水龙头、密封订单、幽灵订单、结算、领取和私密解密，均经过端到端测试。',
+  'User experience': '用户体验',
+  'Guided steps, a wallet list with Binance Wallet first, encryption progress, one-tap reveal, English and Chinese.':
+    '分步引导、币安钱包优先的钱包列表、加密进度提示、一键解密查看，支持中英文。',
+  'Mainnet readiness': '主网就绪度',
+  'Tested contracts with CI, documented limits and a written path to mainnet in the README.':
+    '合约经过测试并接入 CI，局限有文档说明，README 中写明了上主网的路径。',
+  'Judging criteria, and how Ghost Swap meets them': '评审标准，以及 Ghost Swap 如何满足',
+  'Your balances': '你的余额',
+  'Only you, after signing a free permit': '只有你，签署一次免费授权后可见',
+  'Your order amounts and direction': '你的订单数量和方向',
+  'Only you. The pool computes on them without seeing them.': '只有你。资金池在看不到的情况下对其计算。',
+  'Your ghost trigger price and direction': '你的幽灵订单触发价和方向',
+  'Only you': '只有你',
+  'Your payout': '你的收益',
+  'Only you. It is computed under encryption.': '只有你。它在加密状态下计算。',
+  'A batch’s two totals': '批次的两个总量',
+  'Everyone, once the batch has closed, with a KMS-signed proof': '所有人，在批次关闭后，附带 KMS 签名证明',
+  'Price after settlement': '结算后价格',
+  Everyone: '所有人',
+  'Who traded, and when': '谁交易、何时交易',
+  'Everyone: each transaction’s sender is public': '所有人：每笔交易的发送者是公开的',
+  'What stays encrypted, and who can decrypt it': '哪些数据保持加密，谁能解密',
+  Value: '数据',
+  'Who can see it': '谁能看到',
+  'Paid in cUSDT, split across up to five winners.': '以 cUSDT 支付，最多由五名获胜者分配。',
+  'Allocation to be announced.': '分配方案待公布。',
+  'The launch then runs through Flap Pool Launch on BNB Testnet with the final allocation.':
+    '随后按最终分配在 BNB 测试网上通过 Flap Pool Launch 完成发行。',
+  'First place $3,000, second place $2,000.': '第一名 $3,000，第二名 $2,000。',
+  'Prize pool for the track.': '本赛道奖池。',
 
   // footer + misc
   'Pool {a}': '资金池 {a}',

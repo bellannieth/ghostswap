@@ -25,6 +25,7 @@ import {
   publicClient,
 } from './chain';
 import { lang, setLang, t } from './i18n';
+import { TRACKS, type Track, type TrackId, trackById } from './tracks';
 import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
 // ================================================================ state
@@ -113,6 +114,9 @@ const S = {
   chainTime: 0,
   loaded: false,
   menu: false, // account menu open
+  track: 'zama' as TrackId, // selected hackathon track (from the URL hash)
+  view: 'app' as 'app' | 'privacy' | 'judging', // tab inside the live module
+  nav: false, // mobile menu open
 };
 
 const app = document.getElementById('app')!;
@@ -412,7 +416,7 @@ async function connect() {
   el.innerHTML = `<div class="modal card" role="dialog" aria-modal="true" aria-labelledby="wm-title">
     <h2 id="wm-title">${t('Connect a wallet')}<button class="x" aria-label="${t('Close')}">✕</button></h2>
     <div class="wallets">${options.map(row).join('')}</div>
-    <p class="hint">${t('Ghost Swap never asks for your seed phrase or private key.')}</p>
+    <p class="hint">${t('Ghost Agent never asks for your seed phrase or private key.')}</p>
   </div>`;
   const close = () => {
     el.remove();
@@ -864,19 +868,26 @@ function batchStatus(o: Order): { key: StatusKey; label: string; cls: string } {
   return st('Ready to claim', 'ok');
 }
 
+const icon = (d: string, size = 20) =>
+  `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON_GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>';
+const ICON_MENU =
+  '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>';
+const ICON_CODE = '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>';
+const ICON_LINK = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+
 function render() {
-  if (S.error) {
-    app.innerHTML = `<div class="wrap">${header()}<div class="card" style="margin-top:32px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div></div>`;
-    return;
-  }
   const focusId = document.activeElement?.id;
   const caret = (document.activeElement as HTMLInputElement | null)?.selectionStart ?? null;
-  app.innerHTML = `<div class="wrap">${header()}${hero()}
-    <div class="grid">
-      <div class="stack">${tradeCard()}${walletCard()}</div>
-      <div class="stack">${batchCard()}${ledgerCard()}${myCard()}${howCard()}</div>
-    </div>
-    ${footer()}</div>`;
+  const track = trackById(S.track)!;
+  const body = S.error
+    ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
+    : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
+  app.innerHTML = `<div class="app-shell ${S.nav ? 'nav-open' : ''}">
+    ${sidebar()}
+    <div class="scrim" data-act="navclose"></div>
+    <div class="page">${header()}<div class="page-body">${body}${footer()}</div></div>
+  </div>`;
   bind();
   if (focusId) {
     const el = document.getElementById(focusId) as HTMLInputElement | null;
@@ -885,6 +896,31 @@ function render() {
       if (caret !== null && 'setSelectionRange' in el) el.setSelectionRange(caret, caret);
     }
   }
+}
+
+/** Left menu, HackQuest style: logo, then the tracks grouped by status, then links. */
+function sidebar() {
+  const item = (tr: Track) =>
+    `<a class="nav-item ${tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${tr.id === S.track ? 'aria-current="page"' : ''}>
+      ${icon(tr.icon)}<span class="nav-text"><span class="nav-name">${esc(tr.module)}</span><span class="nav-sub">${esc(tr.partner)} · ${tr.prize}</span></span>
+    </a>`;
+  const group = (label: string, items: string) =>
+    items ? `<div class="nav-group"><span>${label}</span></div>${items}` : '';
+  const live = TRACKS.filter((x) => x.live)
+    .map(item)
+    .join('');
+  const building = TRACKS.filter((x) => !x.live)
+    .map(item)
+    .join('');
+  const links = `<a class="nav-item" href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${icon(ICON_CODE)}<span class="nav-text"><span class="nav-name">${t('Source code')}</span></span></a>${
+    EXPLORER && S.dep
+      ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
+      : ''
+  }`;
+  return `<aside class="side" aria-label="${t('Track menu')}">
+    <a class="side-logo" href="#zama"><img src="./logo.svg" alt="" width="30" height="30" />GHOST AGENT</a>
+    <nav>${group(t('Live'), live)}${group(t('Building'), building)}${group(t('Links'), links)}</nav>
+  </aside>`;
 }
 
 function header() {
@@ -897,27 +933,125 @@ function header() {
             </span>`
           : ''
       }</span>`
-    : `<button class="btn sm" data-act="connect">${t('Connect wallet')}</button>`;
+    : `<button class="btn" data-act="connect">${t('Connect wallet')}</button>`;
   return `<header class="top">
-    <a class="logo" href="./"><img src="./logo.svg" alt="" width="30" height="30" />GHOST SWAP</a>
+    <button class="icon-btn menu-btn" data-act="nav" aria-label="${t('Menu')}">${icon(ICON_MENU)}</button>
+    <a class="logo top-logo" href="#zama"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
     <span class="spacer"></span>
     <span class="pill net"><span class="dot"></span>${IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
-    <button class="btn ghost sm lang" data-act="lang" aria-label="${t('Switch language')}" lang="${lang === 'zh' ? 'en' : 'zh-CN'}">${lang === 'zh' ? 'EN' : '中文'}</button>
+    <button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" lang="${lang === 'zh' ? 'en' : 'zh-CN'}">${icon(ICON_GLOBE)}<span>${lang === 'zh' ? 'EN' : '中文'}</span></button>
     ${acct}
   </header>`;
 }
 
-function hero() {
-  return `<section class="hero">
-    <h1>${t('Trade where bots <span class="redact">can\'t</span> see.')}</h1>
-    <div>
-      <p>${t('Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.')}</p>
-      <div class="facts">
-        <span>${t('Amounts and direction encrypted with Zama FHE')}</span>
-        <span>${t('Opposite orders match at spot price, with no fee')}</span>
-        <span>${t('Stop-loss and take-profit prices stay hidden')}</span>
-      </div>
-    </div>
+/** Centered title block, gold call to action and pill tabs, like a HackQuest hackathon page. */
+function moduleHero(tr: Track) {
+  const cta = !tr.live
+    ? ''
+    : S.account
+      ? `<button class="btn cta" data-act="cta">${t('Place a sealed order')} →</button>`
+      : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
+  const tabs = tr.live
+    ? `<div class="tabbar" role="tablist">${(
+        [
+          ['app', t('App')],
+          ['privacy', t('Privacy design')],
+          ['judging', t('Track & judging')],
+        ] as const
+      )
+        .map(([v, label]) => `<button role="tab" data-view="${v}" aria-selected="${S.view === v}">${label}</button>`)
+        .join('')}</div>`
+    : '';
+  return `<section class="module-hero">
+    <div class="mh-meta mono">${esc(tr.partner)} · ${t(tr.track)} · <span class="tr-status ${tr.live ? 'live' : ''}">${tr.live ? t('Live on BSC Testnet') : t('Building')}</span></div>
+    <h1>${esc(tr.module)}</h1>
+    <p>${t(tr.pitch)}</p>
+    ${cta}
+    ${tabs}
+  </section>`;
+}
+
+function liveModule(tr: Track) {
+  if (S.view === 'privacy') return `<div class="module-grid">${privacyCard()}${howCard()}</div>`;
+  if (S.view === 'judging') return judgingCard(tr);
+  return `<div class="grid">
+      <div class="stack">${tradeCard()}${walletCard()}</div>
+      <div class="stack">${batchCard()}${ledgerCard()}${myCard()}</div>
+    </div>`;
+}
+
+/** A track whose module isn't built yet: the challenge and the plan, plainly marked as not live. */
+function buildingModule(tr: Track) {
+  return `${trackBrief(tr, `<h3>${t('How Ghost Agent will do it')}</h3><ol class="steps">${tr.plan.map((x) => `<li><span>${t(x)}</span></li>`).join('')}</ol>`)}
+    <p class="notice">${t('Not live yet. When this module ships, it will run here as a real flow, not a simulation.')} <a href="#zama">${t('Try Ghost Swap, which is live')} →</a></p>`;
+}
+
+/** HackQuest's track card: prize on the left, challenge and details on the right. */
+function trackBrief(tr: Track, right: string) {
+  return `<h2 class="brief-title">${esc(tr.partner)} — ${t(tr.track)}</h2>
+    <section class="card brief">
+      <div class="brief-prize"><small>${t('Prize pool')}</small><b>${tr.prize}</b><span>${t(tr.prizeNote)}</span></div>
+      <div class="brief-body"><h3>${t('Challenge')}</h3><p>${t(tr.ask)}</p>${right}</div>
+    </section>`;
+}
+
+function judgingCard(tr: Track) {
+  const rows = (
+    [
+      [
+        t('Use case'),
+        t(
+          'Trading without being front-run, sandwiched or stop-hunted: amounts, direction and stop prices stay encrypted.',
+        ),
+      ],
+      [
+        t('Confidentiality design'),
+        t(
+          'Per-trader values stay encrypted; only the two batch totals are decrypted, with a KMS proof the contract checks.',
+        ),
+      ],
+      [
+        t('Functionality'),
+        t(
+          'Live on BSC Testnet: faucet, sealed orders, ghost orders, settlement, claims and private reveal, tested end to end.',
+        ),
+      ],
+      [
+        t('User experience'),
+        t(
+          'Guided steps, a wallet list with Binance Wallet first, encryption progress, one-tap reveal, English and Chinese.',
+        ),
+      ],
+      [
+        t('Mainnet readiness'),
+        t('Tested contracts with CI, documented limits and a written path to mainnet in the README.'),
+      ],
+    ] as const
+  )
+    .map(([k, v]) => `<li><span><b>${k}.</b> ${v}</span></li>`)
+    .join('');
+  return trackBrief(
+    tr,
+    `<h3>${t('Judging criteria, and how Ghost Swap meets them')}</h3><ol class="steps">${rows}</ol>`,
+  );
+}
+
+function privacyCard() {
+  const rows = (
+    [
+      [t('Your balances'), t('Only you, after signing a free permit')],
+      [t('Your order amounts and direction'), t('Only you. The pool computes on them without seeing them.')],
+      [t('Your ghost trigger price and direction'), t('Only you')],
+      [t('Your payout'), t('Only you. It is computed under encryption.')],
+      [t('A batch’s two totals'), t('Everyone, once the batch has closed, with a KMS-signed proof')],
+      [t('Price after settlement'), t('Everyone')],
+      [t('Who traded, and when'), t('Everyone: each transaction’s sender is public')],
+    ] as const
+  )
+    .map(([k, v]) => `<tr><td>${k}</td><td class="muted">${v}</td></tr>`)
+    .join('');
+  return `<section class="card"><h2>${t('What stays encrypted, and who can decrypt it')}</h2>
+    <div style="overflow-x:auto"><table class="ledger privacy"><thead><tr><th>${t('Value')}</th><th>${t('Who can see it')}</th></tr></thead><tbody>${rows}</tbody></table></div>
   </section>`;
 }
 
@@ -1199,7 +1333,17 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
-      else if (a === 'account') {
+      else if (a === 'nav' || a === 'navclose') {
+        S.nav = a === 'nav' ? !S.nav : false;
+        render();
+      } else if (a === 'cta') {
+        S.view = 'app';
+        render();
+        document
+          .querySelector('[aria-label="' + t('Trade') + '"]')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('amount')?.focus({ preventScroll: true });
+      } else if (a === 'account') {
         S.menu = !S.menu;
         render();
       } else if (a === 'disconnect') disconnect();
@@ -1222,6 +1366,12 @@ function bind() {
         S.sellToken = S.sellToken === 0 ? 1 : 0;
         render();
       }
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-view]').forEach((el) =>
+    el.addEventListener('click', () => {
+      S.view = el.dataset.view as typeof S.view;
+      render();
     }),
   );
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
@@ -1270,7 +1420,17 @@ function bind() {
 
 // ================================================================ boot
 
+const routeFromHash = (): TrackId => trackById(location.hash.slice(1))?.id ?? 'zama';
+
 async function boot() {
+  S.track = routeFromHash();
+  window.addEventListener('hashchange', () => {
+    S.track = routeFromHash();
+    S.menu = false;
+    S.nav = false;
+    render();
+    window.scrollTo({ top: 0 });
+  });
   render();
   try {
     S.dep = await loadDeployment();

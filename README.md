@@ -1,4 +1,21 @@
-# Ghost Swap
+# Ghost Agent
+
+**One app for private finance on BNB Chain**, built for the BNB Chain Privacy Hackathon. Each module answers one
+hackathon track. The sidebar lists them all:
+
+| Module         | Track                                             | Status                  |
+| -------------- | ------------------------------------------------- | ----------------------- |
+| **Ghost Swap** | Zama: confidential onchain finance                | **Live on BSC Testnet** |
+| Ghost Route    | Nym: network privacy for wallets, apps and agents | Building                |
+| Ghost Raise    | Flap: privacy-powered token launches              | Building                |
+| Ghost Launch   | Four.meme: private moves, public memes            | Building                |
+| Ghost Pay      | Privacy Pools: private payments, swaps and yield  | Building                |
+
+Only tracks that can be built and judged on testnet, without real funds, are included. Hinkal (requires BNB mainnet),
+NEAR Intents, ZEC and AnomaPay (real assets on mainnet) are left out. Modules marked Building are not simulated: they
+show the track brief and the plan until the real flow ships.
+
+## Ghost Swap (live)
 
 **Swap on BNB Chain without being seen.** Orders are encrypted in your browser with [Zama FHE](https://docs.zama.org/protocol)
 and settle in sealed batches. Nobody can see which way you trade or how much, so there is nothing to sandwich and no

@@ -2,7 +2,7 @@
 // drops a {placeholder} the English text uses.
 import { readFileSync } from 'node:fs';
 
-const src = ['web/src/main.ts', 'web/src/chain.ts', 'web/src/wallets.ts']
+const src = ['web/src/main.ts', 'web/src/chain.ts', 'web/src/wallets.ts', 'web/src/tracks.ts']
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n');
 const i18n = readFileSync('web/src/i18n.ts', 'utf8');
@@ -13,7 +13,7 @@ const ZH = Function(`return ${zhBlock.slice(zhBlock.indexOf('{'), zhBlock.lastIn
 
 const keys = new Set();
 // t('...') / t("...") with the first argument a single string literal, possibly on the next line.
-const re = /\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/gs;
+const re = /\bt[x]?\(\s*(['"])((?:\\.|(?!\1).)*)\1/gs;
 for (const m of src.matchAll(re)) keys.add(Function(`return ${m[1]}${m[2]}${m[1]}`)());
 // BATCH_STATE and batchStatus keys are passed to t() indirectly.
 for (const k of [
