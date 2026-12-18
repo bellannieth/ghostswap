@@ -811,3 +811,44 @@ footer {
   font-weight: 600;
   vertical-align: 1px;
 }
+
+/* Account menu */
+.acct-wrap {
+  position: relative;
+}
+button.pill.acct {
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.acct-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  display: grid;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.acct-menu button {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.acct-menu button:hover,
+.acct-menu button:focus-visible {
+  background: var(--paper-2);
+}
+.acct-menu .danger {
+  color: #c0392b;
+}

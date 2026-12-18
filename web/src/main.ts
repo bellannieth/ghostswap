@@ -1,6 +1,15 @@
 import './style.css';
 
-import { type Address, type Hex, type WalletClient, BaseError, formatUnits, getAbiItem, parseUnits } from 'viem';
+import {
+  type Address,
+  type EIP1193Provider,
+  type Hex,
+  type WalletClient,
+  BaseError,
+  formatUnits,
+  getAbiItem,
+  parseUnits,
+} from 'viem';
 
 import { GhostPoolAbi } from './abi/GhostPool';
 import { GhostTokenAbi } from './abi/GhostToken';
@@ -103,6 +112,7 @@ const S = {
   now: Math.floor(Date.now() / 1000),
   chainTime: 0,
   loaded: false,
+  menu: false, // account menu open
 };
 
 const app = document.getElementById('app')!;
@@ -350,6 +360,34 @@ async function refreshMine() {
 // ================================================================ wallet actions
 
 const WALLET_KEY = 'ghostswap:wallet';
+let current: { provider: EIP1193Provider; id: string } | undefined;
+
+/**
+ * Disconnect: end the Binance QR session, ask wallets that support it (MetaMask and others)
+ * to revoke this site's access, forget the private-view signature, and stop auto-reconnect.
+ * Wallets that don't support revoking still list the site; this page just stops using them.
+ */
+async function disconnect() {
+  const c = current;
+  current = undefined;
+  try {
+    localStorage.setItem(WALLET_KEY, 'none');
+    localStorage.removeItem(permitKey());
+  } catch {
+    /* storage unavailable */
+  }
+  if (c) {
+    await c.provider
+      .request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] } as never)
+      .catch(() => {});
+    try {
+      (c.provider as unknown as { disconnect?: () => void }).disconnect?.();
+    } catch {
+      /* not supported */
+    }
+  }
+  location.reload(); // drops listeners, decrypted values and the permit held in memory
+}
 
 /** "Connect wallet": a list of wallets with Binance Wallet first. */
 async function connect() {
@@ -421,6 +459,7 @@ async function connectWith(o: WalletOption, silent = false) {
     }
     const { wallet, account } = await connectWallet(provider);
     S.wallet = wallet;
+    current = { provider, id: o.id };
     S.account = account;
     try {
       localStorage.setItem(WALLET_KEY, o.id);
@@ -455,6 +494,7 @@ async function reconnect() {
     /* storage unavailable */
   }
   await findProvider(1500);
+  if (saved === 'none') return; // the user disconnected: wait for them to connect again
   if (saved === 'binance-qr') {
     const p = await restoreBinanceQr().catch(() => undefined);
     if (p) await connectWith({ id: saved, name: 'Binance Wallet', note: '', provider: () => Promise.resolve(p) }, true);
@@ -849,7 +889,14 @@ function render() {
 
 function header() {
   const acct = S.account
-    ? `<span class="pill mono" title="${S.account}">${short(S.account)}</span>`
+    ? `<span class="acct-wrap"><button class="pill mono acct" data-act="account" aria-haspopup="menu" aria-expanded="${S.menu}" title="${S.account}">${short(S.account)} <span aria-hidden="true">▾</span></button>${
+        S.menu
+          ? `<span class="acct-menu" role="menu">
+              <button role="menuitem" data-act="copyacct">${t('Copy address')}</button>
+              <button role="menuitem" class="danger" data-act="disconnect">${t('Disconnect')}</button>
+            </span>`
+          : ''
+      }</span>`
     : `<button class="btn sm" data-act="connect">${t('Connect wallet')}</button>`;
   return `<header class="top">
     <a class="logo" href="./"><img src="./logo.svg" alt="" width="30" height="30" />GHOST SWAP</a>
@@ -1141,8 +1188,10 @@ function footer() {
 
 function bind() {
   app.querySelectorAll<HTMLElement>('[data-act]').forEach((el) =>
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (ev) => {
       const a = el.dataset.act;
+      // Clicks inside the account menu re-render the header; don't let the outside-click handler see them.
+      if (a === 'account' || a === 'copyacct') ev.stopPropagation();
       if (a === 'connect') connect();
       else if (a === 'enable') enable();
       else if (a === 'faucet') faucet();
@@ -1150,7 +1199,18 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
-      else if (a === 'lang') {
+      else if (a === 'account') {
+        S.menu = !S.menu;
+        render();
+      } else if (a === 'disconnect') disconnect();
+      else if (a === 'copyacct' && S.account) {
+        S.menu = false;
+        render();
+        navigator.clipboard.writeText(S.account).then(
+          () => toast(t('Address copied.')),
+          () => toast(t('Copy this address: {a}', { a: S.account! }), '', 15000),
+        );
+      } else if (a === 'lang') {
         setLang(lang === 'zh' ? 'en' : 'zh');
         render();
       } else if (a === 'copyaddr' && S.account)
@@ -1225,6 +1285,18 @@ async function boot() {
   } catch (e) {
     toast(t("Couldn't reach BSC Testnet: {e}. Retrying…", { e: esc(errMsg(e)) }), 'err');
   }
+  document.addEventListener('click', (e) => {
+    if (S.menu && !(e.target as HTMLElement).closest('.acct-wrap')) {
+      S.menu = false;
+      render();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (S.menu && e.key === 'Escape') {
+      S.menu = false;
+      render();
+    }
+  });
   await reconnect();
   setInterval(() => {
     S.now = Math.floor(Date.now() / 1000);

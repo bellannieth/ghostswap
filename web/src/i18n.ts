@@ -277,6 +277,10 @@ export const ZH: Record<string, string> = {
     '无法连接币安的连接服务。请重试，或在币安 App 中打开本页面。',
   'Ghost Swap never asks for your seed phrase or private key.': 'Ghost Swap 绝不会索要你的助记词或私钥。',
 
+  'Copy address': '复制地址',
+  Disconnect: '断开连接',
+  'Address copied.': '地址已复制。',
+
   // footer + misc
   'Pool {a}': '资金池 {a}',
   'Test tokens only. No real value.': '仅限测试代币，无实际价值。',
