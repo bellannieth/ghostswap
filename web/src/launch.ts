@@ -436,7 +436,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
         return `<button class="btn big" data-lact="faucet" ${dis()}>${spin('lfaucet')}${t('Step 2: get free 6,000 gUSD')}</button>`;
       if (!L.operatorOk)
         return `<button class="btn big" data-lact="enable" ${dis()}>${spin('lenable')}${t('Step 3: enable bidding')}</button>
-          <p class="hint">${t('One-time: lets Ghost Launch take the amount you encrypt. It can never see that amount.')}</p>`;
+          <p class="hint">${t('One-time: lets Ghost Launch take the amount you encrypt.')}</p>`;
       return `<div class="field">
           <label for="lbid"><span>${t('Your sealed bid (gUSD)')}</span><span>${t('balance {b}', { b: ctx.sealed(ctx.gusdHandle(), 56) })}</span></label>
           <div class="row"><input id="lbid" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(L.bid)}" /><span class="token usd"><i></i>gUSD</span></div>
@@ -446,7 +446,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
     }
     if (l.state === 0 || l.state === 1)
       return `<button class="btn big" data-lact="close" ${dis()}>${spin('lclose')}${l.state === 0 ? t('Close &amp; finalize launch') : t('Finalize with decryption proof')}</button>
-        <p class="hint">${t('Anyone can do this after the deadline. Only the total raised is decrypted, with a proof the contract checks.')}</p>`;
+        <p class="hint">${t('Anyone can do this after the deadline.')}</p>`;
     if (L.hasBid && !L.claimed)
       return `<button class="btn big" data-lact="claim" ${dis()}>${spin('lclaim')}${l.state === 2 ? t('Claim your tokens') : t('Claim your refund')}</button>`;
     if (L.hasBid)
@@ -521,7 +521,6 @@ export function createLaunchModule(ctx: LaunchCtx) {
           ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>#</th><th>${t('Bidder')}</th><th>${t('Bid (gUSD)')}</th><th>${t('Tokens')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
           : `<p class="empty">${t('No bids yet. Everyone will see that you bid, never how much.')}</p>`
       }
-      <p class="hint">${t('Public: who bid, how many wallets, and the total once the launch ends. Encrypted: every bid and every allocation. Rule check: price = total ÷ tokens for sale, the same for everyone.')}</p>
       <p class="hint mono">${t('Token')} ${ctx.explorer ? `<a href="${ctx.explorer}/address/${l.token}" target="_blank" rel="noopener">${ctx.short(l.token)}</a>` : ctx.short(l.token)} · ${t('Creator')} ${ctx.short(l.creator)}</p>
     </section>`;
   }
@@ -558,38 +557,6 @@ export function createLaunchModule(ctx: LaunchCtx) {
     return `<div class="grid">
       <div class="stack">${detailCard()}${chainCard()}</div>
       <div class="stack">${listCard()}${createCard()}</div>
-    </div>`;
-  }
-
-  function privacyView(): string {
-    const rows = (
-      [
-        [t('Each bid amount'), t('Only the bidder. The contract adds bids up without seeing them.')],
-        [
-          t('Whether a bid hit the wallet cap'),
-          t('Only the bidder. The refund of any excess is always sent, even when it is zero.'),
-        ],
-        [t('Each allocation of tokens'), t('Only the bidder. It is computed under encryption.')],
-        [t('Token balances after launch'), t('Only the holder: the meme token is a confidential token')],
-        [t('Total raised'), t('Everyone, once the launch has closed, with a KMS-signed proof')],
-        [t('Price per token'), t('Everyone: total ÷ tokens for sale, the same for every bidder')],
-        [t('Who bid, and how many wallets'), t('Everyone: each transaction’s sender is public')],
-      ] as const
-    )
-      .map(([k, v]) => `<tr><td>${k}</td><td class="muted">${v}</td></tr>`)
-      .join('');
-    return `<div class="module-grid">
-      <section class="card"><h2>${t('What stays encrypted, and who can decrypt it')}</h2>
-        <div style="overflow-x:auto"><table class="ledger privacy"><thead><tr><th>${t('Value')}</th><th>${t('Who can see it')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      </section>
-      <section class="card"><h2>${t('How a sealed launch works')}</h2><ol class="steps">
-        <li><span>${t('<b>Sealed bids.</b> Your gUSD amount is encrypted in your browser with Zama FHE. Snipers, copy-traders and the creator see that you bid, never how much.')}</span></li>
-        <li><span>${t('<b>Caps under encryption.</b> The wallet cap is applied to the encrypted total, and any excess is refunded in the same transaction.')}</span></li>
-        <li><span>${t('<b>One public number.</b> After the deadline only the total raised is decrypted, with a proof the contract verifies. Anyone can check that the price is total ÷ supply.')}</span></li>
-        <li><span>${t('<b>Same price for everyone.</b> Each bidder gets bid × supply ÷ total tokens as an encrypted balance. Below the soft cap, or with fewer than {n} bidders, everyone is refunded.', { n: L.minBidders })}</span></li>
-      </ol>
-      <p class="hint">${t('<b>Limits, stated plainly:</b> bidder addresses are public. With exactly {n} bidders, two of them together can subtract their bids from the total and learn the third. Wallet caps limit, but cannot stop, one person bidding from many addresses.', { n: L.minBidders })}</p>
-      </section>
     </div>`;
   }
 
@@ -654,5 +621,5 @@ export function createLaunchModule(ctx: LaunchCtx) {
     document.getElementById('l-name')?.focus({ preventScroll: true });
   }
 
-  return { refresh, appView, privacyView, bind, tick, scrollToCreate };
+  return { refresh, appView, bind, tick, scrollToCreate };
 }

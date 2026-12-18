@@ -116,7 +116,6 @@ const S = {
   loaded: false,
   menu: false, // account menu open
   track: 'swap' as TrackId, // selected hackathon track (from the URL hash)
-  view: 'app' as 'app' | 'privacy', // tab inside the live module
   nav: false, // mobile menu open
 };
 
@@ -903,6 +902,8 @@ const icon = (d: string, size = 20) =>
 const ICON_GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>';
 const ICON_MENU =
   '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>';
+const ICON_DOC =
+  '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>';
 const ICON_CODE = '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>';
 const ICON_LINK = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 
@@ -942,7 +943,7 @@ function sidebar() {
   const building = TRACKS.filter((x) => !x.live)
     .map(item)
     .join('');
-  const links = `<a class="nav-item" href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${icon(ICON_CODE)}<span class="nav-text"><span class="nav-name">${t('Source code')}</span></span></a>${
+  const links = `<a class="nav-item" href="https://github.com/bellannieth/ghostswap/blob/main/WHITEPAPER.md" target="_blank" rel="noopener">${icon(ICON_DOC)}<span class="nav-text"><span class="nav-name">${t('Whitepaper')}</span></span></a><a class="nav-item" href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${icon(ICON_CODE)}<span class="nav-text"><span class="nav-name">${t('Source code')}</span></span></a>${
     EXPLORER && S.dep
       ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
       : ''
@@ -974,35 +975,23 @@ function header() {
   </header>`;
 }
 
-/** Centered title block, gold call to action and pill tabs. */
+/** Centered title block and gold call to action. */
 function moduleHero(tr: Track) {
   const cta = !tr.live
     ? ''
     : S.account
       ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : t('Place a sealed order')} →</button>`
       : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
-  const tabs = tr.live
-    ? `<div class="tabbar" role="tablist">${(
-        [
-          ['app', t('App')],
-          ['privacy', t('Privacy design')],
-        ] as const
-      )
-        .map(([v, label]) => `<button role="tab" data-view="${v}" aria-selected="${S.view === v}">${label}</button>`)
-        .join('')}</div>`
-    : '';
   return `<section class="module-hero">
     <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${tr.live ? t('Live on BSC Testnet') : t('Building')}</span></div>
     <h1>${esc(tr.module)}</h1>
     <p>${t(tr.pitch)}</p>
     ${cta}
-    ${tabs}
   </section>`;
 }
 
 function liveModule(tr: Track) {
-  if (tr.id === 'launch') return S.view === 'privacy' ? Launch.privacyView() : Launch.appView();
-  if (S.view === 'privacy') return `<div class="module-grid">${privacyCard()}${howCard()}</div>`;
+  if (tr.id === 'launch') return Launch.appView();
   return `<div class="grid">
       <div class="stack">${tradeCard()}${walletCard()}</div>
       <div class="stack">${batchCard()}${ledgerCard()}${myCard()}</div>
@@ -1013,25 +1002,6 @@ function liveModule(tr: Track) {
 function buildingModule(tr: Track) {
   return `<section class="card"><h2>${t('How it will work')}</h2><ol class="steps">${tr.plan.map((x) => `<li><span>${t(x)}</span></li>`).join('')}</ol></section>
     <p class="notice">${t('Not live yet. When this module ships, it will run here as a real flow, not a simulation.')} <a href="#swap">${t('Try Ghost Swap, which is live')} →</a></p>`;
-}
-
-function privacyCard() {
-  const rows = (
-    [
-      [t('Your balances'), t('Only you, after signing a free permit')],
-      [t('Your order amounts and direction'), t('Only you. The pool computes on them without seeing them.')],
-      [t('Your ghost trigger price and direction'), t('Only you')],
-      [t('Your payout'), t('Only you. It is computed under encryption.')],
-      [t('A batch’s two totals'), t('Everyone, once the batch has closed, with a KMS-signed proof')],
-      [t('Price after settlement'), t('Everyone')],
-      [t('Who traded, and when'), t('Everyone: each transaction’s sender is public')],
-    ] as const
-  )
-    .map(([k, v]) => `<tr><td>${k}</td><td class="muted">${v}</td></tr>`)
-    .join('');
-  return `<section class="card"><h2>${t('What stays encrypted, and who can decrypt it')}</h2>
-    <div style="overflow-x:auto"><table class="ledger privacy"><thead><tr><th>${t('Value')}</th><th>${t('Who can see it')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-  </section>`;
 }
 
 function tradeCard() {
@@ -1055,7 +1025,7 @@ function tradeCard() {
       <p class="hint">${t('Test tokens from this site’s faucet. You can claim again every hour.')}</p>`;
   else if (!S.operatorOk)
     action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}${t('Step 3: enable trading')}</button>
-      <p class="hint">${t('One-time: lets the pool take the amount you encrypt. It can never see that amount.')}</p>`;
+      <p class="hint">${t('One-time: lets the pool take the amount you encrypt.')}</p>`;
   else if (isGhost)
     action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}${t('Encrypt &amp; place ghost order')}</button>`;
   else
@@ -1074,8 +1044,8 @@ function tradeCard() {
         <label><span>${t('Expires after')}</span></label>
         <div class="seg">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d > 1 ? t('{d} days', { d }) : t('1 day')}</button>`).join('')}</div>
       </div>
-      <p class="hint">${t('<b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: {used}/{max}.', { used: S.liveGhosts, max: S.maxGhosts })}</p>`
-    : `<p class="hint">${t('Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).')}</p>`;
+      <p class="hint">${t('Ghost order slots: {used}/{max}.', { used: S.liveGhosts, max: S.maxGhosts })}</p>`
+    : '';
 
   return `<section class="card" aria-label="${t('Trade')}">
     <div class="tabs" role="tablist">
@@ -1117,7 +1087,6 @@ function walletCard() {
       <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 90)}</b></div>
       <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 90)}</b></div>
     </div>
-    <p class="hint">${t('On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>${t('Get 10 gBNB + 6,000 gUSD')}</button>
       ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('tBNB faucet ↗')}</a><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('tBNB on Telegram ↗')}</a>` : ''}
@@ -1165,7 +1134,7 @@ function batchCard() {
     ${
       S.account
         ? `<button class="btn ${ready ? '' : 'ghost'}" style="width:100%;margin-top:14px" data-act="close" ${!ready || S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}${t('Close &amp; settle batch #{id}', { id: S.currentBatch })}</button>
-         <p class="hint">${t('Anyone can close a batch once it has {n} orders and {s}s have passed. Only the two batch totals are ever decrypted.', { n: S.minOrders, s: S.dep?.batchSeconds ?? 60 })}</p>`
+         <p class="hint">${t('Anyone can close a batch once it has {n} orders and {s}s have passed.', { n: S.minOrders, s: S.dep?.batchSeconds ?? 60 })}</p>`
         : ''
     }
     ${pending}
@@ -1270,19 +1239,6 @@ function myCard() {
   </section>`;
 }
 
-function howCard() {
-  return `<section class="card">
-    <h2>${t('How it stays private')}</h2>
-    <ol class="steps">
-      <li><span>${t("<b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.")}</span></li>
-      <li><span>${t("<b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.")}</span></li>
-      <li><span>${t('<b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.')}</span></li>
-      <li><span>${t("<b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.")}</span></li>
-    </ol>
-    <p class="hint">${t("<b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs {n} orders, and why more traders means more privacy.", { n: S.minOrders })}</p>
-  </section>`;
-}
-
 function footer() {
   const link = (a?: string) =>
     a && EXPLORER
@@ -1316,8 +1272,6 @@ function bind() {
         S.nav = a === 'nav' ? !S.nav : false;
         render();
       } else if (a === 'cta') {
-        S.view = 'app';
-        render();
         if (S.track === 'launch') return Launch.scrollToCreate();
         document
           .querySelector('[aria-label="' + t('Trade') + '"]')
@@ -1346,12 +1300,6 @@ function bind() {
         S.sellToken = S.sellToken === 0 ? 1 : 0;
         render();
       }
-    }),
-  );
-  app.querySelectorAll<HTMLElement>('[data-view]').forEach((el) =>
-    el.addEventListener('click', () => {
-      S.view = el.dataset.view as typeof S.view;
-      render();
     }),
   );
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
@@ -1410,7 +1358,6 @@ async function boot() {
     S.track = routeFromHash();
     S.menu = false;
     S.nav = false;
-    S.view = 'app';
     render();
     window.scrollTo({ top: 0 });
     if (S.track === 'launch') refresh().catch(() => {});

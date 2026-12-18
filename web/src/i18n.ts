@@ -138,8 +138,6 @@ export const ZH: Record<string, string> = {
   'Test tokens from this site’s faucet. You can claim again every hour.':
     '本站水龙头发放的测试代币，每小时可领取一次。',
   'Step 3: enable trading': '第 3 步：开启交易',
-  'One-time: lets the pool take the amount you encrypt. It can never see that amount.':
-    '只需一次：允许资金池扣取你加密的数量，资金池永远看不到这个数量。',
   'Encrypt &amp; place ghost order': '加密并提交幽灵订单',
   'Encrypt &amp; place order': '加密并提交订单',
   'Trigger price (gUSD per gBNB)': '触发价格（gUSD / gBNB）',
@@ -149,10 +147,6 @@ export const ZH: Record<string, string> = {
   'Expires after': '有效期',
   '1 day': '1 天',
   '{d} days': '{d} 天',
-  '<b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: {used}/{max}.':
-    '<b>你的触发价格和方向均已加密。</b>每次批次关闭时，合约在不解密的情况下将其与价格比较。名额：{used}/{max}。',
-  'Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).':
-    '最终价格在批次结算时确定。反向订单按现价撮合，零手续费；只有剩余部分与资金池交易（0.3% 手续费）。',
   'Sealed swap': '密封兑换',
   'Ghost order': '幽灵订单',
   'If triggered, sell': '触发后卖出',
@@ -175,8 +169,6 @@ export const ZH: Record<string, string> = {
   'Your encrypted balances': '你的加密余额',
   'Refresh private view': '刷新私密视图',
   'Reveal (only to you)': '解密查看（仅自己可见）',
-  'On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.':
-    '链上存储的是密文。解密需要钱包免费签名一次，并在你的浏览器中完成。',
   'Get 10 gBNB + 6,000 gUSD': '领取 10 gBNB + 6,000 gUSD',
   'tBNB faucet ↗': 'tBNB 水龙头 ↗',
   'tBNB on Telegram ↗': 'Telegram 领 tBNB ↗',
@@ -200,8 +192,6 @@ export const ZH: Record<string, string> = {
   'Pool gBNB': '资金池 gBNB',
   'Pool gUSD': '资金池 gUSD',
   'Close &amp; settle batch #{id}': '关闭并结算批次 #{id}',
-  'Anyone can close a batch once it has {n} orders and {s}s have passed. Only the two batch totals are ever decrypted.':
-    '批次满 {n} 笔订单且已过 {s} 秒后，任何人都可以关闭它。只有两个批次总量会被解密。',
 
   // ledger
   '(you)': '（你）',
@@ -244,17 +234,6 @@ export const ZH: Record<string, string> = {
     '收益以加密余额形式到账。点击<b>解密查看</b>即可看到数量，其他人无法看到。',
 
   // how it works
-  'How it stays private': '如何保护隐私',
-  "<b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.":
-    '<b>在浏览器中加密。</b>你提交两个加密数量，每种代币一个，其中一个为零。链上无法判断你的交易方向。',
-  "<b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.":
-    '<b>密封批次。</b>订单在加密状态下累加，不逐笔执行，因此无法被抢跑或夹击。',
-  '<b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.':
-    '<b>只解密总量。</b>批次关闭时，Zama 网络解密两个总量并附带签名证明。反向订单按现价撮合，只有净剩余部分与资金池交易。',
-  "<b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.":
-    '<b>私密到账。</b>每位交易者的份额在加密状态下计算，并以加密余额形式发放。',
-  "<b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs {n} orders, and why more traders means more privacy.":
-    '<b>坦白说明局限：</b>批次总量是公开的。如果一个批次中其他订单都是你的，你就能推算出剩下那笔。因此每个批次至少需要 {n} 笔订单，交易者越多，隐私越强。',
 
   // wallet picker
   'Connect a wallet': '连接钱包',
@@ -313,25 +292,6 @@ export const ZH: Record<string, string> = {
   Links: '链接',
   Menu: '菜单',
   'Place a sealed order': '提交密封订单',
-  App: '应用',
-  'Privacy design': '隐私设计',
-  'Your balances': '你的余额',
-  'Only you, after signing a free permit': '只有你，签署一次免费授权后可见',
-  'Your order amounts and direction': '你的订单数量和方向',
-  'Only you. The pool computes on them without seeing them.': '只有你。资金池在看不到的情况下对其计算。',
-  'Your ghost trigger price and direction': '你的幽灵订单触发价和方向',
-  'Only you': '只有你',
-  'Your payout': '你的收益',
-  'Only you. It is computed under encryption.': '只有你。它在加密状态下计算。',
-  'A batch’s two totals': '批次的两个总量',
-  'Everyone, once the batch has closed, with a KMS-signed proof': '所有人，在批次关闭后，附带 KMS 签名证明',
-  'Price after settlement': '结算后价格',
-  Everyone: '所有人',
-  'Who traded, and when': '谁交易、何时交易',
-  'Everyone: each transaction’s sender is public': '所有人：每笔交易的发送者是公开的',
-  'What stays encrypted, and who can decrypt it': '哪些数据保持加密，谁能解密',
-  Value: '数据',
-  'Who can see it': '谁能看到',
   'The launch then runs through Flap Pool Launch on BNB Testnet with the final allocation.':
     '随后按最终分配在 BNB 测试网上通过 Flap Pool Launch 完成发行。',
 
@@ -372,16 +332,12 @@ export const ZH: Record<string, string> = {
   Refunding: '退款中',
   'Step 2: get free 6,000 gUSD': '第 2 步：免费领取 6,000 gUSD',
   'Step 3: enable bidding': '第 3 步：开启出价',
-  'One-time: lets Ghost Launch take the amount you encrypt. It can never see that amount.':
-    '仅需一次：允许 Ghost Launch 划转你加密的金额。它永远看不到这个金额。',
   'Your sealed bid (gUSD)': '你的密封出价（gUSD）',
   'Encrypt &amp; place sealed bid': '加密并提交密封出价',
   'You can bid more than once; your total counts up to the {cap} gUSD wallet cap and anything above it is refunded at once. A bid can’t be withdrawn.':
     '你可以多次出价；总额最多按 {cap} gUSD 的单钱包上限计入，超出部分立即退回。出价不可撤回。',
   'Close &amp; finalize launch': '结束并完成发行结算',
   'Finalize with decryption proof': '用解密证明完成结算',
-  'Anyone can do this after the deadline. Only the total raised is decrypted, with a proof the contract checks.':
-    '截止后任何人都可以执行。只有募集总额会被解密，并附带合约校验的证明。',
   'Claim your tokens': '领取你的代币',
   'Claim your refund': '领取你的退款',
   'Claimed. Your tokens are in your wallet as an encrypted balance.': '已领取。你的代币以加密余额存放在钱包中。',
@@ -411,8 +367,6 @@ export const ZH: Record<string, string> = {
   Tokens: '代币',
   'No bids yet. Everyone will see that you bid, never how much.':
     '暂无出价。所有人都能看到你出了价，但永远看不到金额。',
-  'Public: who bid, how many wallets, and the total once the launch ends. Encrypted: every bid and every allocation. Rule check: price = total ÷ tokens for sale, the same for everyone.':
-    '公开：谁出了价、共有多少钱包，以及发行结束后的总额。加密：每笔出价和每份分配。规则核验：价格 = 总额 ÷ 发售数量，人人相同。',
   Token: '代币',
   Creator: '创建者',
   '{n} min': '{n} 分钟',
@@ -430,30 +384,14 @@ export const ZH: Record<string, string> = {
   'Bidding stays open for': '出价开放时长',
   'Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.':
     '创建只需支付 gas。只有发行成功才会铸造代币：发售部分归出价者，创建者代币和募集到的 gUSD 归你。',
-  'Each bid amount': '每笔出价金额',
-  'Only the bidder. The contract adds bids up without seeing them.': '仅出价者本人。合约在看不到金额的情况下累加出价。',
-  'Whether a bid hit the wallet cap': '出价是否触及单钱包上限',
-  'Only the bidder. The refund of any excess is always sent, even when it is zero.':
-    '仅出价者本人。超额退款总会发送，即使金额为零。',
-  'Each allocation of tokens': '每份代币分配',
-  'Only the bidder. It is computed under encryption.': '仅出价者本人。分配在加密状态下计算。',
-  'Token balances after launch': '发行后的代币余额',
-  'Only the holder: the meme token is a confidential token': '仅持有者本人：该 meme 代币是机密代币',
-  'Everyone, once the launch has closed, with a KMS-signed proof': '所有人，在发行结束后，附带 KMS 签名证明',
-  'Everyone: total ÷ tokens for sale, the same for every bidder': '所有人：总额 ÷ 发售数量，每位出价者相同',
-  'Who bid, and how many wallets': '谁出了价，以及共有多少钱包',
-  'How a sealed launch works': '密封发行如何运作',
-  '<b>Sealed bids.</b> Your gUSD amount is encrypted in your browser with Zama FHE. Snipers, copy-traders and the creator see that you bid, never how much.':
-    '<b>密封出价。</b>你的 gUSD 金额在浏览器中用 Zama FHE 加密。狙击者、跟单者和创建者只能看到你出了价，永远看不到金额。',
-  '<b>Caps under encryption.</b> The wallet cap is applied to the encrypted total, and any excess is refunded in the same transaction.':
-    '<b>加密状态下的上限。</b>单钱包上限作用于加密后的总额，超出部分在同一笔交易中退回。',
-  '<b>One public number.</b> After the deadline only the total raised is decrypted, with a proof the contract verifies. Anyone can check that the price is total ÷ supply.':
-    '<b>只公开一个数字。</b>截止后只解密募集总额，并附带合约验证的证明。任何人都能核对价格 = 总额 ÷ 发售数量。',
-  '<b>Same price for everyone.</b> Each bidder gets bid × supply ÷ total tokens as an encrypted balance. Below the soft cap, or with fewer than {n} bidders, everyone is refunded.':
-    '<b>人人同价。</b>每位出价者获得 出价 × 发售数量 ÷ 总额 枚代币，以加密余额发放。未达软顶或出价者少于 {n} 位时，全员退款。',
-  '<b>Limits, stated plainly:</b> bidder addresses are public. With exactly {n} bidders, two of them together can subtract their bids from the total and learn the third. Wallet caps limit, but cannot stop, one person bidding from many addresses.':
-    '<b>坦白说明局限：</b>出价者地址是公开的。恰好 {n} 位出价者时，其中两人联手可从总额中减去自己的出价，从而得知第三人的出价。单钱包上限能限制、但无法阻止一个人用多个地址出价。',
   'Built with {p}': '基于 {p} 构建',
   Modules: '模块',
   'How it will work': '运作方式',
+  Whitepaper: '白皮书',
+  'One-time: lets the pool take the amount you encrypt.': '仅需一次：允许资金池划转你加密的金额。',
+  'Ghost order slots: {used}/{max}.': '幽灵订单名额：{used}/{max}。',
+  'Anyone can close a batch once it has {n} orders and {s}s have passed.':
+    '批次达到 {n} 笔订单且已过 {s} 秒后，任何人都可以关闭它。',
+  'One-time: lets Ghost Launch take the amount you encrypt.': '仅需一次：允许 Ghost Launch 划转你加密的金额。',
+  'Anyone can do this after the deadline.': '截止后任何人都可以执行。',
 };

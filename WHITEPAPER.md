@@ -1,0 +1,199 @@
+# Ghost Agent whitepaper
+
+**Private finance on BNB Chain.** This document describes how each Ghost Agent module works, what it keeps private,
+who can see what, and where its limits are. For running and deploying the code, see the [README](README.md).
+
+- [1. Overview](#1-overview)
+- [2. Building blocks](#2-building-blocks)
+- [3. Ghost Swap: sealed-batch swaps and hidden stop-losses](#3-ghost-swap-sealed-batch-swaps-and-hidden-stop-losses)
+- [4. Ghost Launch: fair launches with sealed bids](#4-ghost-launch-fair-launches-with-sealed-bids)
+- [5. Security considerations](#5-security-considerations)
+- [6. Path to mainnet](#6-path-to-mainnet)
+
+## 1. Overview
+
+On a public chain, every action is visible before and after it executes. A swap can be sandwiched, a stop-loss can be
+hunted, a large bid in a token launch can be copied or front-run, and a payment links the payer to the payee forever.
+
+Ghost Agent is one app with several modules. Each removes one of these leaks:
+
+| Module       | Leak it removes                                 | Technology    | Status              |
+| ------------ | ----------------------------------------------- | ------------- | ------------------- |
+| Ghost Swap   | Order size, direction and stop prices           | Zama FHE      | Live on BSC Testnet |
+| Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE      | Live on BSC Testnet |
+| Ghost Pay    | The link between a deposit and a payment        | Privacy Pools | Building            |
+| Ghost Route  | The user's IP address and network metadata      | Nym           | Building            |
+| Ghost Raise  | Individual contributions to a fundraising vault | Flap          | Building            |
+
+Each module states plainly what stays public. Privacy that is overstated is worse than none, because users act on it.
+
+## 2. Building blocks
+
+### 2.1 Fully homomorphic encryption on BNB Chain
+
+Ghost Swap and Ghost Launch use the [Zama Protocol](https://docs.zama.org/protocol). Values are encrypted in the user's
+browser and submitted with a zero-knowledge proof that the ciphertext is well formed. Contracts compute on the
+ciphertexts (`add`, `sub`, `min`, `select`, comparisons, multiplication and division by public numbers) and never see
+the values. A contract decides who may decrypt each result:
+
+- **User decryption.** The owner signs a free permit in their wallet; the Zama network re-encrypts the value to a key
+  held only in their browser.
+- **Public decryption.** The contract marks a value as publicly decryptable. The Zama KMS returns the value with a
+  signature, and the contract verifies that signature with `FHE.checkSignatures` before using it. Nobody, including
+  whoever submits the result, can feed the contract a wrong number.
+
+### 2.2 Confidential tokens
+
+Balances and transfer amounts are encrypted (`GhostToken`, ERC-7984 function names). A transfer larger than the
+sender's balance does not revert, because a revert would leak the balance: it moves zero instead, and returns the
+amount actually moved as an encrypted value.
+
+### 2.3 Design rule: decrypt as little as possible
+
+Every module decrypts only aggregates, and only once they can no longer change. Individual values are combined under
+encryption and paid out as encrypted balances.
+
+## 3. Ghost Swap: sealed-batch swaps and hidden stop-losses
+
+### 3.1 Why this needs FHE
+
+Commit-reveal schemes hide orders only until the reveal, and an off-chain matcher means trusting an operator. With FHE
+the contract itself adds up the encrypted orders, compares encrypted trigger prices with the spot price, and computes
+each payout, without ever seeing an individual order.
+
+### 3.2 Mechanism
+
+- **Sealed swaps.** A trader submits two encrypted amounts, one per token, with one of them zero. The direction is
+  hidden too.
+- **Batch settlement.** Orders add up under encryption. A batch closes once it has at least 3 orders and its minimum
+  time has passed; then only the two batch totals are decrypted, with a KMS proof the contract verifies.
+- **Matching.** Opposite flow matches at the spot price with no fee. Only the net leftover trades against the
+  constant-product reserves, with a 0.3% fee. Everyone on the same side of a batch gets the same price; the side that
+  caused the imbalance pays the fee and the price impact.
+- **Private payouts.** The contract stores public payout ratios. Each claim computes `amount × ratio` under encryption
+  and pays an encrypted balance only the trader can read.
+- **Ghost orders.** Stop-loss and take-profit orders whose trigger price _and_ direction are encrypted. At every batch
+  close the contract compares each live ghost with the spot price under encryption, and it adds either its funds or
+  zero to the batch. Observers see the same thing either way.
+
+```
+ trader A ─ enc(5 gBNB, 0) ───┐
+ trader B ─ enc(0, 1800 gUSD) ┼─► batch #N: Σ gBNB = enc(·), Σ gUSD = enc(·)   ← sealed, nobody can read
+ trader C ─ enc(2 gBNB, 0) ───┤
+ ghost  G ─ enc(fired ? x : 0)┘   (evaluated at close against spot, under encryption)
+                                   │
+                      closeBatch() │ makes ONLY the two totals publicly decryptable
+                                   ▼
+                 Zama KMS decrypts: Σ gBNB = 7, Σ gUSD = 1800   (+ signature proof)
+                                   │
+                settleBatch(proof) │ verifies the proof on-chain, then:
+                                   ▼
+   1,800 gUSD ⇄ 3 gBNB matched at spot (600), no fee
+   4 gBNB net → constant-product pool (0.3% fee)
+   payout ratios stored in plaintext; each claim computes amount × ratio under encryption
+```
+
+### 3.3 What stays private
+
+| Value                                                        | Who can see it                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| Token balances                                               | Only the holder, after signing a free permit                   |
+| Order amounts and direction                                  | Only the trader. The pool computes on them without seeing them |
+| Ghost trigger price and direction                            | Only the trader                                                |
+| Payouts                                                      | Only the trader. They are computed under encryption            |
+| A batch's two totals                                         | Everyone, once the batch has closed, with a KMS-signed proof   |
+| Pool reserves and the price after a batch                    | Everyone                                                       |
+| Who traded and when; that a ghost exists and when it expires | Everyone: transaction senders are public                       |
+
+### 3.4 Threat model and limits
+
+- **The n−1 problem.** Batch totals are public. If every other order in a batch belongs to one party, that party can
+  subtract its own orders and learn the rest. `MIN_ORDERS = 3` raises the bar, but cannot stop one person from
+  controlling several addresses. Privacy grows with the number of independent traders in a batch.
+- **Timing and participation are public.** Ghost orders add a (usually zero) order to every batch, which gives honest
+  cover, but the ghost owner's address is visible.
+- **Unaffordable orders become zero** instead of reverting, so a failed order does not leak a balance.
+- **Ghost triggers use the pre-batch spot price**, like a last-traded-price stop, not the batch's own clearing price.
+
+### 3.5 Limits measured in tests
+
+| What                                          | Number                                     |
+| --------------------------------------------- | ------------------------------------------ |
+| Gas per live ghost order evaluated at close   | ~0.92M                                     |
+| `closeBatch` with the maximum 10 ghost orders | ~9.5M gas (under the 16.7M per-tx cap)     |
+| Zama HCU per transaction                      | within the 20M limit at 14 ghosts          |
+| Ghost order slots                             | 10 in total, 2 per address, 7 days maximum |
+
+## 4. Ghost Launch: fair launches with sealed bids
+
+### 4.1 Problem
+
+In a public token launch, the first block goes to bots, large bids are visible and copied, and creators can watch who
+commits what. Bidders race on gas instead of competing on a fair rule.
+
+### 4.2 Mechanism
+
+Anyone can create a launch: a new confidential token, a sale supply, a soft cap, a per-wallet cap and a deadline
+(`GhostLaunch.sol`).
+
+1. **Sealed bids.** Bidders commit gUSD with amounts encrypted in the browser. Nobody, including the creator, sees how
+   much anyone bid. A wallet can bid more than once; bids add up. Bids cannot be withdrawn.
+2. **Caps under encryption.** Each wallet's total is capped with `FHE.min(moved, walletCap − previous)`, and the excess
+   is refunded in the same transaction. The refund is always sent, even when it is zero, so a capped bid looks exactly
+   like any other.
+3. **One public number.** After the deadline, anyone can close the launch. Only the encrypted total raised is made
+   publicly decryptable, and `finalize` checks the KMS proof.
+4. **One price for everyone.** If at least 3 wallets bid and the total reaches the soft cap, the price is
+   `total ÷ saleSupply`. Each bidder receives `contribution × saleSupply ÷ total` tokens (rounded down, computed with a
+   128-bit intermediate under encryption) as an encrypted balance. The creator receives the total raised and any
+   creator supply, which is public. Tokens are minted only on success.
+5. **Refunds.** Below the soft cap, or with fewer than 3 bidders, every bidder can claim a full refund. With fewer than
+   3 bidders nothing is decrypted at all.
+
+Anyone can verify the rule: the total and the supply are public, so the price is checkable, and the cap, the refund
+and the allocation formula are in the contract code.
+
+### 4.3 What stays private
+
+| Value                            | Who can see it                                                   |
+| -------------------------------- | ---------------------------------------------------------------- |
+| Each bid amount                  | Only the bidder. The contract adds bids up without seeing them   |
+| Whether a bid hit the wallet cap | Only the bidder                                                  |
+| Each allocation of tokens        | Only the bidder. It is computed under encryption                 |
+| Token balances after the launch  | Only the holder: the launch token is itself a confidential token |
+| Total raised and price per token | Everyone, once the launch has closed, with a KMS-signed proof    |
+| Who bid, and how many wallets    | Everyone: transaction senders are public                         |
+
+### 4.4 Threat model and limits
+
+- **Small anonymity sets.** With exactly 3 bidders, two of them together can subtract their bids from the total and
+  learn the third.
+- **Sybil bidding.** Wallet caps limit, but cannot stop, one person bidding from many addresses.
+- **Bids are final** until the deadline, so a bidder cannot react to information that appears during the sale.
+- **Live check.** A launch on BSC Testnet with bids of 20, 30 and 150 gUSD and a 100 gUSD cap decrypted to a total of
+  exactly 150 through the Zama KMS: the cap is enforced under encryption on the real network.
+
+### 4.5 Next step
+
+Seed a Ghost Swap pool for each successful launch, so the token trades in sealed batches from its first block.
+
+## 5. Security considerations
+
+- **No admin powers** in the pool or the launchpad. The pool owner can only call `initialize`, once. The test tokens
+  have a minter, used once to seed the pool, and launch tokens can be minted only by the launchpad, once, on success.
+- **Permissionless, verified settlement.** Anyone can close and settle a batch or finalize a launch; the KMS proof
+  check makes a wrong result impossible.
+- **Access control on ciphertexts.** Every encrypted value is explicitly allowed only to the contract and its owner.
+  Transient permissions are used when one contract hands a value to another in the same transaction.
+- **No user secrets.** The app never asks for a seed phrase or private key. Decryption permits are scoped to specific
+  contracts and expire after 7 days.
+- **Not audited.** These are testnet contracts with test assets and no real value.
+
+## 6. Path to mainnet
+
+1. **Real assets.** Replace the test tokens with wrapped confidential tokens (for example cUSDT and a wrapped BNB) and
+   remove the faucets.
+2. **LP shares** for Ghost Swap, so anyone can add and remove liquidity priced from the public reserves.
+3. **A keeper** that closes and settles batches and launches on time.
+4. **Anonymity-set policy.** Raise the minimum number of orders and bidders, and consider requiring distinct traders.
+5. **An audit** of the FHE access-control rules and of the settlement and allocation rounding.
