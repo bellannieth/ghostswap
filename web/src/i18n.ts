@@ -276,49 +276,32 @@ export const ZH: Record<string, string> = {
   'Address copied.': '地址已复制。',
 
   // tracks (sidebar + module pages)
-  'Track menu': '赛道菜单',
   Live: '已上线',
   Building: '开发中',
   'Live on BSC Testnet': '已在 BSC 测试网上线',
-  'How Ghost Agent will do it': 'Ghost Agent 的实现方案',
   'Not live yet. When this module ships, it will run here as a real flow, not a simulation.':
     '尚未上线。该模块发布后将在此运行真实流程，而非模拟。',
   'Try Ghost Swap, which is live': '体验已上线的 Ghost Swap',
-  'Confidential onchain finance': '机密链上金融',
   'Encrypted swaps in sealed batches, plus stop-loss orders nobody can see.':
     '在密封批次中进行加密兑换，外加无人能看到的止损订单。',
-  'A confidential finance app on BSC Testnet that computes on encrypted data with FHE.':
-    '在 BSC 测试网上使用 FHE 对加密数据进行计算的机密金融应用。',
-  'Network privacy for wallets, apps and agents': '钱包、应用和智能体的网络隐私',
   'Every request the app makes to BNB Chain goes through the Nym mixnet, with a live routing report.':
     '应用发往 BNB Chain 的每个请求都经过 Nym 混合网络，并提供实时路由报告。',
-  'Route a BNB Chain app’s traffic through the Nym mixnet and prove it with a routing report.':
-    '让 BNB Chain 应用的流量经过 Nym 混合网络，并用路由报告证明。',
   'Send RPC and relayer traffic through Nym mix-fetch, with a switch that blocks any clearnet bypass.':
     '通过 Nym mix-fetch 发送 RPC 和中继流量，并有开关阻止任何明网绕行。',
   'Publish the report: every flow listed, source IP with and without the mixnet, and latency for three flows.':
     '发布报告：列出每个流量，对比使用与不使用混合网络时的来源 IP，以及三个流量的延迟。',
-  'Privacy-powered token launches': '隐私驱动的代币发行',
   'Private fundraising on Flap Pool Launch: contributions stay hidden until the raise closes.':
     '基于 Flap Pool Launch 的私密募资：募资结束前，所有出资保持隐藏。',
-  'Combine Flap Pool Launch with privacy technology in a working prototype.':
-    '在可运行的原型中将 Flap Pool Launch 与隐私技术结合。',
   'Contributors commit encrypted amounts; only the total is revealed at the close.':
     '出资者提交加密金额，结束时只公开总额。',
-  'Private moves, public memes': '私密操作，公开 Meme',
-  'Fair meme launches with sealed, encrypted bids, and trading that hides your intent.':
-    '使用密封加密出价的公平 Meme 发行，以及隐藏交易意图的交易。',
-  'A privacy-powered way to launch, trade or own memecoins on BNB Chain, with verifiable rules.':
-    '在 BNB Chain 上以隐私方式发行、交易或持有 Meme 币，并且规则可验证。',
+  'Fair meme launches with sealed, encrypted bids: one price for everyone, no sniping, no whale-watching.':
+    '公平的 meme 发行，出价全程密封加密：人人同价，没有狙击，没有盯巨鲸。',
   'Sealed bids encrypted with Zama FHE; allocation follows public, auditable rules.':
     '出价由 Zama FHE 加密密封，分配遵循公开、可审计的规则。',
   'After launch, trade it through Ghost Swap’s sealed batches so nobody sees your size.':
     '发行后通过 Ghost Swap 的密封批次交易，没人能看到你的仓位大小。',
-  'Private payments, swaps and yield': '私密支付、兑换与收益',
   'Private payments on BNB Chain: deposit once, then pay without linking the two.':
     'BNB Chain 上的私密支付：存入一次，付款时无法与存款关联。',
-  'Use the Privacy Pools v2 SDK for a core operation on BNB Chain.':
-    '在 BNB Chain 上使用 Privacy Pools v2 SDK 完成核心操作。',
   'Deposit and private withdrawal to any address with the Privacy Pools v2 SDK.':
     '使用 Privacy Pools v2 SDK 存款，并私密提取到任意地址。',
   'A simple pay screen for merchants and agents, with what stays private spelled out.':
@@ -332,25 +315,6 @@ export const ZH: Record<string, string> = {
   'Place a sealed order': '提交密封订单',
   App: '应用',
   'Privacy design': '隐私设计',
-  'Track & judging': '赛道与评审',
-  'Prize pool': '奖池',
-  Challenge: '挑战',
-  'Use case': '使用场景',
-  'Trading without being front-run, sandwiched or stop-hunted: amounts, direction and stop prices stay encrypted.':
-    '交易不再被抢跑、夹击或猎杀止损：数量、方向和止损价格全程加密。',
-  'Confidentiality design': '机密性设计',
-  'Per-trader values stay encrypted; only the two batch totals are decrypted, with a KMS proof the contract checks.':
-    '每位交易者的数据保持加密；只有两个批次总量会被解密，并附带合约验证的 KMS 证明。',
-  Functionality: '功能完整性',
-  'Live on BSC Testnet: faucet, sealed orders, ghost orders, settlement, claims and private reveal, tested end to end.':
-    '已在 BSC 测试网上线：水龙头、密封订单、幽灵订单、结算、领取和私密解密，均经过端到端测试。',
-  'User experience': '用户体验',
-  'Guided steps, a wallet list with Binance Wallet first, encryption progress, one-tap reveal, English and Chinese.':
-    '分步引导、币安钱包优先的钱包列表、加密进度提示、一键解密查看，支持中英文。',
-  'Mainnet readiness': '主网就绪度',
-  'Tested contracts with CI, documented limits and a written path to mainnet in the README.':
-    '合约经过测试并接入 CI，局限有文档说明，README 中写明了上主网的路径。',
-  'Judging criteria, and how Ghost Swap meets them': '评审标准，以及 Ghost Swap 如何满足',
   'Your balances': '你的余额',
   'Only you, after signing a free permit': '只有你，签署一次免费授权后可见',
   'Your order amounts and direction': '你的订单数量和方向',
@@ -368,12 +332,8 @@ export const ZH: Record<string, string> = {
   'What stays encrypted, and who can decrypt it': '哪些数据保持加密，谁能解密',
   Value: '数据',
   'Who can see it': '谁能看到',
-  'Paid in cUSDT, split across up to five winners.': '以 cUSDT 支付，最多由五名获胜者分配。',
-  'Allocation to be announced.': '分配方案待公布。',
   'The launch then runs through Flap Pool Launch on BNB Testnet with the final allocation.':
     '随后按最终分配在 BNB 测试网上通过 Flap Pool Launch 完成发行。',
-  'First place $3,000, second place $2,000.': '第一名 $3,000，第二名 $2,000。',
-  'Prize pool for the track.': '本赛道奖池。',
 
   // footer + misc
   'Pool {a}': '资金池 {a}',
@@ -382,4 +342,118 @@ export const ZH: Record<string, string> = {
   'Address copied. Paste it into the faucet.': '地址已复制，请粘贴到水龙头。',
   'Copy this address: {a}': '请复制此地址：{a}',
   "Couldn't reach BSC Testnet: {e}. Retrying…": '无法连接 BSC 测试网：{e}。正在重试…',
+  // Ghost Launch
+  'Create a launch': '发起一次发行',
+  'Launchpad {a}': '发行合约 {a}',
+  'Give the token a name (up to 32 characters).': '请为代币命名（最多 32 个字符）。',
+  'The symbol must be 1 to 10 letters or digits.': '代币符号须为 1 到 10 个字母或数字。',
+  'Check the numbers: supply, soft cap and wallet cap must be above zero.':
+    '请检查数值：发售数量、软顶和单钱包上限都必须大于零。',
+  'Create launch {sym}': '发起 {sym} 发行',
+  'Launch created. Share this page: bids are sealed until the launch ends.':
+    '发行已创建。分享此页面：发行结束前所有出价都是密封的。',
+  'Allow Ghost Launch to move your gUSD (30 days)': '允许 Ghost Launch 划转你的 gUSD（30 天）',
+  'your bid': '你的出价',
+  'Place sealed bid': '提交密封出价',
+  'Bid sealed. Only you can see its size. Anything above the wallet cap comes straight back.':
+    '出价已密封，只有你能看到金额。超出单钱包上限的部分会立即退回。',
+  'Decrypting the total raised through the Zama network…': '正在通过 Zama 网络解密募集总额…',
+  "Couldn't get the decryption yet: {e}. Press Finalize again in a moment.":
+    '暂时无法获取解密结果：{e}。请稍后再次点击“完成结算”。',
+  'Finalize launch': '完成发行结算',
+  'Close launch': '结束发行',
+  'Claim tokens': '领取代币',
+  'Claim refund': '领取退款',
+  'Tokens sent as an encrypted balance. Press Reveal to see how many.': '代币已以加密余额发送。点击“显示”查看数量。',
+  'Refund sent to your encrypted gUSD balance.': '退款已发送到你的加密 gUSD 余额。',
+  'Ends in {t}': '{t} 后结束',
+  'Decrypting total': '正在解密总额',
+  Launched: '已发行',
+  Refunding: '退款中',
+  'Step 2: get free 6,000 gUSD': '第 2 步：免费领取 6,000 gUSD',
+  'Step 3: enable bidding': '第 3 步：开启出价',
+  'One-time: lets Ghost Launch take the amount you encrypt. It can never see that amount.':
+    '仅需一次：允许 Ghost Launch 划转你加密的金额。它永远看不到这个金额。',
+  'Your sealed bid (gUSD)': '你的密封出价（gUSD）',
+  'Encrypt &amp; place sealed bid': '加密并提交密封出价',
+  'You can bid more than once; your total counts up to the {cap} gUSD wallet cap and anything above it is refunded at once. A bid can’t be withdrawn.':
+    '你可以多次出价；总额最多按 {cap} gUSD 的单钱包上限计入，超出部分立即退回。出价不可撤回。',
+  'Close &amp; finalize launch': '结束并完成发行结算',
+  'Finalize with decryption proof': '用解密证明完成结算',
+  'Anyone can do this after the deadline. Only the total raised is decrypted, with a proof the contract checks.':
+    '截止后任何人都可以执行。只有募集总额会被解密，并附带合约校验的证明。',
+  'Claim your tokens': '领取你的代币',
+  'Claim your refund': '领取你的退款',
+  'Claimed. Your tokens are in your wallet as an encrypted balance.': '已领取。你的代币以加密余额存放在钱包中。',
+  'Refund claimed.': '退款已领取。',
+  'This launch has ended. You did not bid in it.': '本次发行已结束，你没有参与出价。',
+  'Ghost Launch': 'Ghost Launch',
+  'Ghost Launch is not deployed on this network yet.': 'Ghost Launch 尚未部署到此网络。',
+  Launch: '发行',
+  'No launches yet': '暂无发行',
+  'Start the first one with Create a launch. It takes one transaction.': '点击“发起一次发行”创建第一个，只需一笔交易。',
+  'Total raised': '募集总额',
+  'Price per token': '每枚代币价格',
+  'Your bid': '你的出价',
+  'Your {sym}': '你的 {sym}',
+  'For sale': '发售数量',
+  'Soft cap': '软顶',
+  'Wallet cap': '单钱包上限',
+  Bidders: '出价人数',
+  'min {n}': '最少 {n}',
+  '1 bidder': '1 位出价者',
+  '{n} bidders': '{n} 位出价者',
+  Launches: '发行列表',
+  'newest first': '最新在前',
+  'launch #{id}': '发行 #{id}',
+  Bidder: '出价者',
+  'Bid (gUSD)': '出价（gUSD）',
+  Tokens: '代币',
+  'No bids yet. Everyone will see that you bid, never how much.':
+    '暂无出价。所有人都能看到你出了价，但永远看不到金额。',
+  'Public: who bid, how many wallets, and the total once the launch ends. Encrypted: every bid and every allocation. Rule check: price = total ÷ tokens for sale, the same for everyone.':
+    '公开：谁出了价、共有多少钱包，以及发行结束后的总额。加密：每笔出价和每份分配。规则核验：价格 = 总额 ÷ 发售数量，人人相同。',
+  Token: '代币',
+  Creator: '创建者',
+  '{n} min': '{n} 分钟',
+  '1 hour': '1 小时',
+  'Create launch': '创建发行',
+  'Token name': '代币名称',
+  'up to 32': '最多 32',
+  Symbol: '符号',
+  'up to 10': '最多 10',
+  'Tokens for sale': '发售数量',
+  'Creator tokens': '创建者代币',
+  public: '公开',
+  'Soft cap (gUSD)': '软顶（gUSD）',
+  'Wallet cap (gUSD)': '单钱包上限（gUSD）',
+  'Bidding stays open for': '出价开放时长',
+  'Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.':
+    '创建只需支付 gas。只有发行成功才会铸造代币：发售部分归出价者，创建者代币和募集到的 gUSD 归你。',
+  'Each bid amount': '每笔出价金额',
+  'Only the bidder. The contract adds bids up without seeing them.': '仅出价者本人。合约在看不到金额的情况下累加出价。',
+  'Whether a bid hit the wallet cap': '出价是否触及单钱包上限',
+  'Only the bidder. The refund of any excess is always sent, even when it is zero.':
+    '仅出价者本人。超额退款总会发送，即使金额为零。',
+  'Each allocation of tokens': '每份代币分配',
+  'Only the bidder. It is computed under encryption.': '仅出价者本人。分配在加密状态下计算。',
+  'Token balances after launch': '发行后的代币余额',
+  'Only the holder: the meme token is a confidential token': '仅持有者本人：该 meme 代币是机密代币',
+  'Everyone, once the launch has closed, with a KMS-signed proof': '所有人，在发行结束后，附带 KMS 签名证明',
+  'Everyone: total ÷ tokens for sale, the same for every bidder': '所有人：总额 ÷ 发售数量，每位出价者相同',
+  'Who bid, and how many wallets': '谁出了价，以及共有多少钱包',
+  'How a sealed launch works': '密封发行如何运作',
+  '<b>Sealed bids.</b> Your gUSD amount is encrypted in your browser with Zama FHE. Snipers, copy-traders and the creator see that you bid, never how much.':
+    '<b>密封出价。</b>你的 gUSD 金额在浏览器中用 Zama FHE 加密。狙击者、跟单者和创建者只能看到你出了价，永远看不到金额。',
+  '<b>Caps under encryption.</b> The wallet cap is applied to the encrypted total, and any excess is refunded in the same transaction.':
+    '<b>加密状态下的上限。</b>单钱包上限作用于加密后的总额，超出部分在同一笔交易中退回。',
+  '<b>One public number.</b> After the deadline only the total raised is decrypted, with a proof the contract verifies. Anyone can check that the price is total ÷ supply.':
+    '<b>只公开一个数字。</b>截止后只解密募集总额，并附带合约验证的证明。任何人都能核对价格 = 总额 ÷ 发售数量。',
+  '<b>Same price for everyone.</b> Each bidder gets bid × supply ÷ total tokens as an encrypted balance. Below the soft cap, or with fewer than {n} bidders, everyone is refunded.':
+    '<b>人人同价。</b>每位出价者获得 出价 × 发售数量 ÷ 总额 枚代币，以加密余额发放。未达软顶或出价者少于 {n} 位时，全员退款。',
+  '<b>Limits, stated plainly:</b> bidder addresses are public. With exactly {n} bidders, two of them together can subtract their bids from the total and learn the third. Wallet caps limit, but cannot stop, one person bidding from many addresses.':
+    '<b>坦白说明局限：</b>出价者地址是公开的。恰好 {n} 位出价者时，其中两人联手可从总额中减去自己的出价，从而得知第三人的出价。单钱包上限能限制、但无法阻止一个人用多个地址出价。',
+  'Built with {p}': '基于 {p} 构建',
+  Modules: '模块',
+  'How it will work': '运作方式',
 };

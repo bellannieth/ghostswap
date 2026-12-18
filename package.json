@@ -1,7 +1,7 @@
 {
   "name": "ghost-swap",
   "version": "0.0.0",
-  "description": "Sealed-batch confidential swaps on BNB Chain with Zama FHE: encrypted order size and direction, hidden stop-loss and take-profit triggers.",
+  "description": "Ghost Agent: private finance on BNB Chain. Sealed-batch confidential swaps and sealed-bid fair launches with Zama FHE.",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -32,6 +32,7 @@
     "test": "hardhat test",
     "deploy:local": "BATCH_SECONDS=20 hardhat run scripts/deploy.ts --network localhost",
     "deploy:bscTestnet": "hardhat run scripts/deploy.ts --network bscTestnet",
+    "deploy:launch:bscTestnet": "hardhat run scripts/deploy-launch.ts --network bscTestnet",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

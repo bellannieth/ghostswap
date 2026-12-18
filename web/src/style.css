@@ -1057,50 +1057,6 @@ header.top {
 .module-grid > * {
   min-width: 0;
 }
-.brief-title {
-  margin: 4px 0 18px;
-  font-size: 24px;
-  font-weight: 700;
-}
-.card.brief {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  padding: 0;
-}
-.brief-prize {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 28px;
-  border-right: 1px solid var(--rule);
-}
-.brief-prize small {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.brief-prize b {
-  font-size: 34px;
-  color: var(--gold);
-}
-.brief-prize span {
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-.brief-body {
-  min-width: 0;
-  padding: 28px;
-}
-.brief-body h3 {
-  margin: 0 0 8px;
-  font-size: 17px;
-}
-.brief-body h3 + p {
-  margin: 0 0 22px;
-  color: var(--ink-2);
-}
 .ledger.privacy td:first-child {
   font-weight: 500;
 }
@@ -1157,13 +1113,8 @@ header.top {
     margin: 0 -16px 24px;
     padding: 32px 16px 0;
   }
-  .module-grid,
-  .card.brief {
+  .module-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .brief-prize {
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
   }
 }
 @media (max-width: 520px) {
@@ -1173,5 +1124,84 @@ header.top {
   }
   header.top .btn {
     padding: 8px 12px;
+  }
+}
+
+/* ---------------------------------------------------------------- Ghost Launch */
+.stamp.err {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.kv.kv3 {
+  row-gap: 14px;
+}
+.form-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.form-2 .field + .field {
+  margin-top: 0;
+}
+.form-2 .field input {
+  font-size: 18px;
+}
+#lcreate .seg {
+  margin-top: 6px;
+}
+#lcreate .btn.big {
+  margin-top: 12px;
+}
+.launch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.launch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.launch-row:hover {
+  border-color: var(--gold);
+}
+.launch-row.on {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.lr-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lr-name .muted {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lr-meta {
+  font-size: 12.5px;
+}
+@media (max-width: 520px) {
+  .form-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .launch-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lr-meta {
+    display: none;
   }
 }

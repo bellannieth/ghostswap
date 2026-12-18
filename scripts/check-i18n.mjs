@@ -2,7 +2,7 @@
 // drops a {placeholder} the English text uses.
 import { readFileSync } from 'node:fs';
 
-const src = ['web/src/main.ts', 'web/src/chain.ts', 'web/src/wallets.ts', 'web/src/tracks.ts']
+const src = ['web/src/main.ts', 'web/src/chain.ts', 'web/src/wallets.ts', 'web/src/tracks.ts', 'web/src/launch.ts']
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n');
 const i18n = readFileSync('web/src/i18n.ts', 'utf8');

@@ -23,6 +23,7 @@ export type Deployment = {
   token1: Address;
   startBlock: number;
   batchSeconds: number;
+  launchpad?: Address; // Ghost Launch, bids paid in token1 (gUSD)
   fhevmChain?: unknown; // only for a local cleartext node
 };
 

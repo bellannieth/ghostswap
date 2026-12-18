@@ -1,19 +1,17 @@
 # Ghost Agent
 
-**One app for private finance on BNB Chain**, built for the BNB Chain Privacy Hackathon. Each module answers one
-hackathon track. The sidebar lists them all:
+**One app for private finance on BNB Chain.** Each module does one private thing well. The sidebar lists them all:
 
-| Module         | Track                                             | Status                  |
-| -------------- | ------------------------------------------------- | ----------------------- |
-| **Ghost Swap** | Zama: confidential onchain finance                | **Live on BSC Testnet** |
-| Ghost Route    | Nym: network privacy for wallets, apps and agents | Building                |
-| Ghost Raise    | Flap: privacy-powered token launches              | Building                |
-| Ghost Launch   | Four.meme: private moves, public memes            | Building                |
-| Ghost Pay      | Privacy Pools: private payments, swaps and yield  | Building                |
+| Module           | What it does                                                          | Built with    | Status                  |
+| ---------------- | --------------------------------------------------------------------- | ------------- | ----------------------- |
+| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders       | Zama FHE      | **Live on BSC Testnet** |
+| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone        | Zama FHE      | **Live on BSC Testnet** |
+| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet       | Nym           | Building                |
+| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes | Flap          | Building                |
+| Ghost Pay        | Private payments: deposit once, then pay without linking the two      | Privacy Pools | Building                |
 
-Only tracks that can be built and judged on testnet, without real funds, are included. Hinkal (requires BNB mainnet),
-NEAR Intents, ZEC and AnomaPay (real assets on mainnet) are left out. Modules marked Building are not simulated: they
-show the track brief and the plan until the real flow ships.
+Everything runs on BSC Testnet with test tokens, so nobody needs real funds. Modules marked Building are not simulated:
+they show how they will work until the real flow ships.
 
 ## Ghost Swap (live)
 
@@ -102,10 +100,11 @@ the price impact. The matched side pays neither.
 
 ## Contracts
 
-| Contract                                     | Purpose                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------- |
-| [`GhostPool.sol`](contracts/GhostPool.sol)   | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims |
-| [`GhostToken.sol`](contracts/GhostToken.sol) | Confidential test token: encrypted balances, operators, faucet                    |
+| Contract                                       | Purpose                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`GhostPool.sol`](contracts/GhostPool.sol)     | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims       |
+| [`GhostToken.sol`](contracts/GhostToken.sol)   | Confidential test token: encrypted balances, operators, faucet                          |
+| [`GhostLaunch.sol`](contracts/GhostLaunch.sol) | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations |
 
 Deployed addresses are in [`web/public/deployments/97.json`](web/public/deployments) and linked in the site footer.
 
@@ -141,6 +140,30 @@ What a mainnet version still needs:
 3. **A keeper.** A small bot that closes and settles batches on time so traders never have to.
 4. **Anonymity-set policy.** Raise `MIN_ORDERS`, and consider requiring a minimum number of _distinct_ traders.
 5. **An audit** of the FHE access-control rules and of the settlement rounding.
+
+## Ghost Launch (live)
+
+**Fair meme launches with sealed bids.** Anyone can create a launch: a new confidential token, a sale supply, a soft cap
+and a per-wallet cap ([`contracts/GhostLaunch.sol`](contracts/GhostLaunch.sol)).
+
+- **Sealed bids.** Bidders commit gUSD with amounts encrypted in the browser. Nobody, including the creator, sees how
+  much anyone bid, so there is no whale to copy, no size to front-run and no reason to race for the first block.
+- **Caps under encryption.** Each wallet's total is capped with `FHE.min`, and any excess is refunded in the same
+  transaction. The refund is always sent, even when it is zero, so a capped bid looks like any other.
+- **One public number.** After the deadline, only the total raised is decrypted, with a KMS proof the contract checks.
+  Everyone pays the same price: total ÷ tokens for sale. Each bidder receives `bid × supply ÷ total` tokens as an
+  encrypted balance, and the launch token is itself confidential, so holdings stay private after the launch.
+- **Refunds.** Below the soft cap, or with fewer than 3 bidders, every bidder is refunded in full.
+
+| Value                                   | Who can see it                                  |
+| --------------------------------------- | ----------------------------------------------- |
+| Each bid, each allocation, each holding | Only that wallet                                |
+| Total raised and price                  | Everyone, after the launch closes, with a proof |
+| Who bid, and how many wallets           | Everyone (transaction senders are public)       |
+
+**Limits, stated plainly:** with exactly 3 bidders, two of them together can subtract their bids from the total and
+learn the third. Wallet caps limit, but cannot stop, one person bidding from many addresses. Bids cannot be withdrawn.
+**Next:** seed a Ghost Swap pool for each successful launch, so the token trades in sealed batches from day one.
 
 ## Run it locally
 
@@ -181,6 +204,12 @@ npx hardhat keystore set DEPLOYER_PRIVATE_KEY
 
 ```bash
 npm run deploy:bscTestnet
+```
+
+To add Ghost Launch to an existing deployment without touching the swap contracts:
+
+```bash
+npm run deploy:launch:bscTestnet
 ```
 
 This writes `web/public/deployments/97.json`, which the website reads. Use a fresh wallet that holds only testnet

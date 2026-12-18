@@ -39,6 +39,11 @@ export const GhostTokenAbi = [
   },
   {
     "inputs": [],
+    "name": "NoFaucet",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "NotMinter",
     "type": "error"
   },

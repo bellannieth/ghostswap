@@ -4,5 +4,6 @@
   "token0": "0x06f9117DE4E1D62205FD9cfD6431Fcdc986aC214",
   "token1": "0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e",
   "startBlock": 149255296,
-  "batchSeconds": 60
+  "batchSeconds": 60,
+  "launchpad": "0x4a4664544dd161341049b734c6ca709ed3a923e7"
 }

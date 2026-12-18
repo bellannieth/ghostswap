@@ -39,6 +39,7 @@ contract GhostToken is ZamaMultiChainConfig {
     error NotOperator(address holder, address spender);
     error HandleNotAllowed();
     error ZeroAddress();
+    error NoFaucet();
 
     constructor(string memory name_, string memory symbol_, uint64 faucetAmount_) {
         name = name_;
@@ -59,8 +60,9 @@ contract GhostToken is ZamaMultiChainConfig {
 
     // ---------------------------------------------------------------- minting
 
-    /// @notice Claim free test tokens. Testnet only.
+    /// @notice Claim free test tokens. Testnet only. Tokens created with a zero faucet amount have no faucet.
     function faucet() external {
+        if (faucetAmount == 0) revert NoFaucet();
         uint256 next = lastFaucet[msg.sender] + FAUCET_COOLDOWN;
         if (lastFaucet[msg.sender] != 0 && block.timestamp < next) revert FaucetCooldown(next);
         lastFaucet[msg.sender] = block.timestamp;

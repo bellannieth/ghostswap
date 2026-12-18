@@ -1,4 +1,4 @@
-// Deploys Ghost Swap: two confidential test tokens, the batch pool, and the seed liquidity.
+// Deploys Ghost Swap (two confidential test tokens, the batch pool, the seed liquidity) and Ghost Launch.
 // Writes the addresses the website needs to web/public/deployments/<chainId>.json.
 //
 //   npx hardhat run scripts/deploy.ts --network localhost
@@ -36,6 +36,8 @@ for (const hash of [
 }
 await publicClient.waitForTransactionReceipt({ hash: await pool.write.initialize([SEED_GBNB, SEED_GUSD]) });
 console.log('Seeded and initialized. Spot price:', Number(await pool.read.spotPrice()) / 1e6, 'gUSD per gBNB');
+const launchpad = await viem.deployContract('GhostLaunch', [gusd.address]);
+console.log('GhostLaunch', launchpad.address);
 
 const out: Record<string, unknown> = {
   chainId,
@@ -44,6 +46,7 @@ const out: Record<string, unknown> = {
   token1: gusd.address,
   startBlock: Number(startBlock),
   batchSeconds: Number(BATCH_SECONDS),
+  launchpad: launchpad.address,
 };
 // A local cleartext node has its own FHEVM contract addresses; the website needs them to build a client.
 if (fhevm.isCleartext) out.fhevmChain = (fhevm.client as unknown as { chain: unknown }).chain;
