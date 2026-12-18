@@ -16,6 +16,7 @@ import {
   publicClient,
 } from './chain';
 import { lang, setLang, t } from './i18n';
+import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
 // ================================================================ state
 
@@ -348,26 +349,120 @@ async function refreshMine() {
 
 // ================================================================ wallet actions
 
+const WALLET_KEY = 'ghostswap:wallet';
+
+/** "Connect wallet": a list of wallets with Binance Wallet first. */
 async function connect() {
-  const provider = await findProvider();
-  if (!provider) {
-    noWallet();
-    return;
-  }
+  await findProvider(600); // give in-app wallets a moment to inject before listing
+  const options = walletOptions();
+  if (!options.length) return noWallet();
+  document.querySelector('.modal-backdrop')?.remove();
+  const icon = (o: WalletOption) =>
+    o.icon && /^data:image\/|^https:\/\//.test(o.icon)
+      ? `<img src="${esc(o.icon)}" alt="" width="32" height="32" />`
+      : `<span class="mono-icon" style="background:${o.mono?.bg ?? '#141414'};color:${o.mono?.fg ?? '#fff'}">${esc(o.mono?.letter ?? o.name[0])}</span>`;
+  const row = (o: WalletOption, i: number) => {
+    const inner = `<span class="w-icon">${icon(o)}</span><span class="w-text"><span class="w-name">${esc(o.name)}${
+      o.recommended ? ` <span class="w-tag">${t('Recommended')}</span>` : ''
+    }</span><small>${esc(o.note)}</small></span>`;
+    return o.href
+      ? `<a class="wallet" href="${esc(o.href)}" target="_blank" rel="noopener" data-w="${i}">${inner}</a>`
+      : `<button class="wallet" data-w="${i}">${inner}</button>`;
+  };
+  const el = document.createElement('div');
+  el.className = 'modal-backdrop';
+  el.innerHTML = `<div class="modal card" role="dialog" aria-modal="true" aria-labelledby="wm-title">
+    <h2 id="wm-title">${t('Connect a wallet')}<button class="x" aria-label="${t('Close')}">✕</button></h2>
+    <div class="wallets">${options.map(row).join('')}</div>
+    <p class="hint">${t('Ghost Swap never asks for your seed phrase or private key.')}</p>
+  </div>`;
+  const close = () => {
+    el.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  document.addEventListener('keydown', onKey);
+  el.addEventListener('click', (e) => e.target === el && close());
+  el.querySelector('.x')!.addEventListener('click', close);
+  el.querySelectorAll<HTMLElement>('[data-w]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const o = options[Number(b.dataset.w)];
+      if (o.href) return close(); // the link opens the wallet app or install page
+      close();
+      connectWith(o);
+    }),
+  );
+  document.body.append(el);
+  el.querySelector<HTMLElement>('.wallet')?.focus();
+}
+
+async function connectWith(o: WalletOption, silent = false) {
+  let waiting: HTMLElement | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    const provider = await o.provider!();
+    if (o.id === 'binance-qr' && !silent) {
+      // Binance's connector draws its QR code once its relay answers. Say so, and fail loudly if it never does.
+      waiting = toast(t('Connecting to Binance… a QR code will appear.'), '', 0);
+      (provider as unknown as { on(e: string, f: () => void): void }).on('uri_ready', () => waiting?.remove());
+      timer = setTimeout(() => {
+        if (!waiting?.isConnected) return;
+        waiting.remove();
+        toast(
+          t("Couldn't reach Binance's connection service. Try again, or open this page in the Binance app."),
+          'err',
+          12000,
+        );
+      }, 15000);
+    }
+    if (silent) {
+      const accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
+      if (!accounts?.length) return;
+    }
     const { wallet, account } = await connectWallet(provider);
     S.wallet = wallet;
     S.account = account;
-    provider.on?.('accountsChanged', () => location.reload());
-    provider.on?.('chainChanged', () => location.reload());
+    try {
+      localStorage.setItem(WALLET_KEY, o.id);
+    } catch {
+      /* storage unavailable */
+    }
+    provider.on?.('accountsChanged', (a: readonly string[]) => {
+      if (!a?.[0] || !same(a[0], S.account)) location.reload();
+    });
+    provider.on?.('chainChanged', (c: string) => {
+      if (Number(c) !== chain.id) location.reload();
+    });
     loadPermit();
     render();
     // Warm up the encryption engine in the background so the first order is faster.
     getFhevm(S.dep!).catch(() => {});
     await refresh();
   } catch (e) {
-    toast(errMsg(e), 'err');
+    if (!silent) toast(esc(errMsg(e)), 'err', 9000);
+  } finally {
+    clearTimeout(timer);
+    waiting?.remove();
   }
+}
+
+/** Reconnect without prompting to the wallet used last time, if it still trusts this site. */
+async function reconnect() {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(WALLET_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  await findProvider(1500);
+  if (saved === 'binance-qr') {
+    const p = await restoreBinanceQr().catch(() => undefined);
+    if (p) await connectWith({ id: saved, name: 'Binance Wallet', note: '', provider: () => Promise.resolve(p) }, true);
+    return;
+  }
+  const options = walletOptions().filter((o) => o.provider && o.id !== 'binance-qr');
+  const pick = options.find((o) => o.id === saved) ?? options[0];
+  if (pick) await connectWith(pick, true);
 }
 
 /** No injected wallet: explain how to open the site inside a wallet app, with a one-tap copy. */
@@ -1130,16 +1225,7 @@ async function boot() {
   } catch (e) {
     toast(t("Couldn't reach BSC Testnet: {e}. Retrying…", { e: esc(errMsg(e)) }), 'err');
   }
-  // Reconnect silently if the wallet already trusts this site.
-  const provider = await findProvider(1500);
-  if (provider) {
-    try {
-      const accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
-      if (accounts?.length) await connect();
-    } catch {
-      /* not connected */
-    }
-  }
+  await reconnect();
   setInterval(() => {
     S.now = Math.floor(Date.now() / 1000);
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;

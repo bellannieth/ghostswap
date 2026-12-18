@@ -39,7 +39,7 @@ const localChain = defineChain({
 
 export const chain = IS_LOCAL ? localChain : bscTestnet;
 
-const BSC_TESTNET_RPCS = [
+export const BSC_TESTNET_RPCS = [
   'https://bsc-testnet-rpc.publicnode.com',
   'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
   'https://data-seed-prebsc-2-s1.bnbchain.org:8545',

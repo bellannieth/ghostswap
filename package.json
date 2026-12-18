@@ -41,7 +41,9 @@
     "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
+    "@binance/w3w-ethereum-provider": "^1.1.13",
     "@fhevm/solidity": "^0.14.9",
+    "buffer": "^6.0.3",
     "encrypted-types": "^0.0.4"
   },
   "devDependencies": {

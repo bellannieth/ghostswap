@@ -262,6 +262,21 @@ export const ZH: Record<string, string> = {
   "<b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs {n} orders, and why more traders means more privacy.":
     '<b>坦白说明局限：</b>批次总量是公开的。如果一个批次中其他订单都是你的，你就能推算出剩下那笔。因此每个批次至少需要 {n} 笔订单，交易者越多，隐私越强。',
 
+  // wallet picker
+  'Connect a wallet': '连接钱包',
+  Close: '关闭',
+  Recommended: '推荐',
+  Detected: '已检测到',
+  'Opens this page in the Binance app': '在币安 App 中打开本页面',
+  'Scan a QR code with the Binance app': '用币安 App 扫码连接',
+  'Browser wallet': '浏览器钱包',
+  'Opens this page in the app': '在钱包 App 中打开本页面',
+  'Not installed: get it ↗': '未安装：前往下载 ↗',
+  'Connecting to Binance… a QR code will appear.': '正在连接币安… 二维码即将出现。',
+  "Couldn't reach Binance's connection service. Try again, or open this page in the Binance app.":
+    '无法连接币安的连接服务。请重试，或在币安 App 中打开本页面。',
+  'Ghost Swap never asks for your seed phrase or private key.': 'Ghost Swap 绝不会索要你的助记词或私钥。',
+
   // footer + misc
   'Pool {a}': '资金池 {a}',
   'Test tokens only. No real value.': '仅限测试代币，无实际价值。',

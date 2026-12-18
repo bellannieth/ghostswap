@@ -2,7 +2,9 @@
 // drops a {placeholder} the English text uses.
 import { readFileSync } from 'node:fs';
 
-const src = ['web/src/main.ts', 'web/src/chain.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
+const src = ['web/src/main.ts', 'web/src/chain.ts', 'web/src/wallets.ts']
+  .map((f) => readFileSync(f, 'utf8'))
+  .join('\n');
 const i18n = readFileSync('web/src/i18n.ts', 'utf8');
 const zhBlock = i18n.slice(i18n.indexOf('export const ZH'));
 
