@@ -87,6 +87,39 @@ the price impact. The matched side pays neither.
 
 Deployed addresses are in [`web/public/deployments/97.json`](web/public/deployments) and linked in the site footer.
 
+## Who can decrypt what
+
+| Encrypted value                     | Who can decrypt it                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Your token balances                 | You (with a signed permit in your browser)                                |
+| Your order amounts (both tokens)    | You. The pool can compute on them but never sees them.                    |
+| Your ghost trigger price, direction | You                                                                       |
+| A batch's two totals                | Everyone, but only after the batch is closed and can't take more orders   |
+| Your payout                         | You. It is computed under encryption and lands in your encrypted balance. |
+
+Decryption goes through the Zama KMS. Public decryptions come with a signature proof that `settleBatch` verifies
+on-chain, so nobody, including whoever submits the settlement, can feed the pool a wrong total.
+
+## Path to mainnet
+
+What is production-shaped today:
+
+- Settlement is permissionless and verified: anyone can close and settle a batch, and the KMS proof check makes a
+  wrong result impossible.
+- No admin powers in the pool. Its owner can only call `initialize`, once. (The test tokens have a minter, used once to seed the pool.)
+- The pool talks to tokens through the ERC-7984 function names (`confidentialTransferFrom`, `confidentialTransfer`,
+  `setOperator`), so it is designed to pair with standard confidential tokens such as OpenZeppelin's ERC-7984 and
+  Zama's wrapped stablecoins. This has not been tested against them yet.
+
+What a mainnet version still needs:
+
+1. **LP shares.** Let anyone add and remove liquidity, priced from the public reserves.
+2. **Real assets.** Replace the test tokens with wrapped confidential tokens (for example cUSDT, plus a wrapped BNB),
+   and remove the faucet.
+3. **A keeper.** A small bot that closes and settles batches on time so traders never have to.
+4. **Anonymity-set policy.** Raise `MIN_ORDERS`, and consider requiring a minimum number of _distinct_ traders.
+5. **An audit** of the FHE access-control rules and of the settlement rounding.
+
 ## Run it locally
 
 Requires Node.js 22.

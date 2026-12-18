@@ -22,6 +22,7 @@ const DEC = 6;
 const ZERO_HANDLE = `0x${'0'.repeat(64)}`;
 const BATCH_STATE = ['Open', 'Closing', 'Settled'] as const;
 const EXPLORER = IS_LOCAL ? '' : 'https://testnet.bscscan.com';
+const TBNB_FAUCET = 'https://www.bnbchain.org/en/testnet-faucet';
 
 type Order = {
   id: bigint;
@@ -741,9 +742,17 @@ function tradeCard() {
   const isGhost = S.tab === 'ghost';
 
   let action: string;
+  const noGas = connected && !IS_LOCAL && S.loaded && S.gas === 0n;
+  const noTokens = connected && S.loaded && isZero(S.bal0) && isZero(S.bal1);
   if (!connected) action = `<button class="btn big" data-act="connect">Connect wallet</button>`;
+  else if (noGas)
+    action = `<a class="btn big" href="${TBNB_FAUCET}" target="_blank" rel="noopener">Step 1: get free tBNB for gas ↗</a>
+      <p class="hint">Every action costs a tiny amount of test BNB (no real value). Paste <span class="mono">${short(S.account!)}</span> into the BNB Chain faucet, then come back. This page updates by itself.</p>`;
+  else if (noTokens)
+    action = `<button class="btn big" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}Step 2: get free 10 gBNB + 6,000 gUSD</button>
+      <p class="hint">Test tokens from this site’s faucet. You can claim again every hour.</p>`;
   else if (!S.operatorOk)
-    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}Enable trading</button>
+    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}Step 3: enable trading</button>
       <p class="hint">One-time: lets the pool take the amount you encrypt. It can never see that amount.</p>`;
   else if (isGhost)
     action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}Encrypt &amp; place ghost order</button>`;
@@ -789,7 +798,7 @@ function walletCard() {
   if (!S.account) {
     return `<section class="card"><h2>Get started</h2><ol class="steps">
       <li><span><b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.</span></li>
-      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">BNB Chain faucet</a>, and gBNB/gUSD here.</span></li>
+      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="${TBNB_FAUCET}" target="_blank" rel="noopener">BNB Chain faucet</a>, then gBNB and gUSD with one click here.</span></li>
       <li><span><b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.</span></li>
     </ol></section>`;
   }
@@ -802,8 +811,8 @@ function walletCard() {
     </div>
     <p class="hint">On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}Get 10 gBNB + 6,000 gUSD</button>
-      ${!IS_LOCAL ? `<a class="btn ghost sm" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">tBNB faucet ↗</a>` : ''}
+      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>Get 10 gBNB + 6,000 gUSD</button>
+      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">tBNB faucet ↗</a>` : ''}
     </div>
     ${lowGas ? `<p class="hint" style="color:var(--warn)">You have ${Number(formatUnits(S.gas, 18)).toFixed(4)} tBNB. Get a little from the faucet to pay gas.</p>` : ''}
   </section>`;
