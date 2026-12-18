@@ -23,6 +23,15 @@ const ZERO_HANDLE = `0x${'0'.repeat(64)}`;
 const BATCH_STATE = ['Open', 'Closing', 'Settled'] as const;
 const EXPLORER = IS_LOCAL ? '' : 'https://testnet.bscscan.com';
 const TBNB_FAUCET = 'https://www.bnbchain.org/en/testnet-faucet';
+const TBNB_BOT = 'https://t.me/faucet_trade_bot';
+
+/** The two ways to get test BNB for gas. */
+function gasOptions(): string {
+  return `<div class="gas-options">
+    <a class="btn ghost" href="${TBNB_FAUCET}" target="_blank" rel="noopener"><span><b>Option 1</b> · BNB Chain faucet ↗<small>Official. Needs a small BNB balance on mainnet.</small></span></a>
+    <a class="btn ghost" href="${TBNB_BOT}" target="_blank" rel="noopener"><span><b>Option 2</b> · @faucet_trade_bot on Telegram ↗<small>No requirements. Third-party: only ever give it your address.</small></span></a>
+  </div>`;
+}
 
 type Order = {
   id: bigint;
@@ -746,8 +755,10 @@ function tradeCard() {
   const noTokens = connected && S.loaded && isZero(S.bal0) && isZero(S.bal1);
   if (!connected) action = `<button class="btn big" data-act="connect">Connect wallet</button>`;
   else if (noGas)
-    action = `<a class="btn big" href="${TBNB_FAUCET}" target="_blank" rel="noopener">Step 1: get free tBNB for gas ↗</a>
-      <p class="hint">Every action costs a tiny amount of test BNB (no real value). Paste <span class="mono">${short(S.account!)}</span> into the BNB Chain faucet, then come back. This page updates by itself.</p>`;
+    action = `<div class="step-title">Step 1: get free tBNB for gas</div>
+      <p class="hint" style="margin-top:4px">Every action costs a tiny amount of test BNB (no real value). Copy your address, paste it into either faucet, then come back. This page updates by itself.</p>
+      <button class="btn ghost sm" data-act="copyaddr" style="margin-top:10px;max-width:100%"><span class="mono" style="overflow:hidden;text-overflow:ellipsis">${S.account!}</span> Copy</button>
+      ${gasOptions()}`;
   else if (noTokens)
     action = `<button class="btn big" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}Step 2: get free 10 gBNB + 6,000 gUSD</button>
       <p class="hint">Test tokens from this site’s faucet. You can claim again every hour.</p>`;
@@ -798,7 +809,7 @@ function walletCard() {
   if (!S.account) {
     return `<section class="card"><h2>Get started</h2><ol class="steps">
       <li><span><b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.</span></li>
-      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="${TBNB_FAUCET}" target="_blank" rel="noopener">BNB Chain faucet</a>, then gBNB and gUSD with one click here.</span></li>
+      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="${TBNB_FAUCET}" target="_blank" rel="noopener">BNB Chain faucet</a> (needs a small mainnet BNB balance) or <a href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot</a> on Telegram (no requirements), then gBNB and gUSD with one click here.</span></li>
       <li><span><b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.</span></li>
     </ol></section>`;
   }
@@ -812,7 +823,7 @@ function walletCard() {
     <p class="hint">On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>Get 10 gBNB + 6,000 gUSD</button>
-      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">tBNB faucet ↗</a>` : ''}
+      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">tBNB faucet ↗</a><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">tBNB on Telegram ↗</a>` : ''}
     </div>
     ${lowGas ? `<p class="hint" style="color:var(--warn)">You have ${Number(formatUnits(S.gas, 18)).toFixed(4)} tBNB. Get a little from the faucet to pay gas.</p>` : ''}
   </section>`;
@@ -1002,6 +1013,11 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
+      else if (a === 'copyaddr' && S.account)
+        navigator.clipboard.writeText(S.account).then(
+          () => toast('Address copied. Paste it into the faucet.'),
+          () => toast(`Copy this address: ${S.account!}`, '', 15000),
+        );
       else if (a === 'flip') {
         S.sellToken = S.sellToken === 0 ? 1 : 0;
         render();

@@ -689,3 +689,27 @@ footer {
 .field input {
   width: 100%;
 }
+
+.step-title {
+  font-weight: 700;
+  font-size: 16px;
+  margin-top: 14px;
+}
+.gas-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gas-options .btn {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 12px 14px;
+}
+.gas-options small {
+  display: block;
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
