@@ -722,7 +722,7 @@ function header() {
     ? `<span class="pill mono" title="${S.account}">${short(S.account)}</span>`
     : `<button class="btn sm" data-act="connect">Connect wallet</button>`;
   return `<header class="top">
-    <a class="logo" href="./"><span class="bar"></span>GHOST SWAP</a>
+    <a class="logo" href="./"><img src="./logo.svg" alt="" width="30" height="30" />GHOST SWAP</a>
     <span class="spacer"></span>
     <span class="pill net"><span class="dot"></span>${IS_LOCAL ? 'Local node' : 'BSC Testnet'}</span>
     ${acct}

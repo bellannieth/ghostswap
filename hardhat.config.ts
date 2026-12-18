@@ -54,6 +54,8 @@ export default defineConfig({
       chainType: 'l1',
       chainId: 97,
       url: configVariable('BSC_TESTNET_RPC_URL'),
+      // The node quotes ~1 wei, which validators may leave pending. 0.1 gwei confirms reliably.
+      gasPrice: 100_000_000n,
       accounts: [configVariable('DEPLOYER_PRIVATE_KEY')],
     },
     sepolia: {

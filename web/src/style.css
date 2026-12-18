@@ -7,7 +7,8 @@
   --ink-3: #8a857a;
   --rule: #d9d3c5;
   --bar: #141414;
-  --stamp: #e5461f;
+  --stamp: #9a6b00; /* BNB gold, darkened for text contrast on paper */
+  --gold: #f0b90b;
   --ok: #1f7a4d;
   --warn: #a35a00;
   --focus: #2b59ff;
@@ -27,7 +28,7 @@
     --ink-3: #7c786f;
     --rule: #2a2a2e;
     --bar: #d9d4c8;
-    --stamp: #ff6a3d;
+    --stamp: #f0b90b;
     --ok: #4cc38a;
     --warn: #f0a646;
     --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 16px 40px -22px rgba(0, 0, 0, 0.9);
@@ -86,11 +87,9 @@ header.top {
   font-size: 14px;
   text-decoration: none;
 }
-.logo .bar {
-  display: inline-block;
-  width: 34px;
-  height: 12px;
-  background: var(--bar);
+.logo img {
+  display: block;
+  border-radius: 8px;
 }
 .top .spacer {
   flex: 1;
@@ -281,7 +280,7 @@ header.top {
   background: var(--paper);
 }
 .token.usd i {
-  background: var(--stamp);
+  background: var(--gold);
 }
 .flip {
   display: grid;

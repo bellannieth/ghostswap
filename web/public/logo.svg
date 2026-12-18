@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ghost Swap">
+  <rect width="64" height="64" rx="14" fill="#0B0B0B"/>
+  <path d="M14 31a18 18 0 0 1 36 0v22l-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5-6 4.5z" fill="#F0B90B"/>
+  <rect x="21.5" y="27" width="8" height="4.6" rx="1" fill="#0B0B0B"/>
+  <rect x="34.5" y="27" width="8" height="4.6" rx="1" fill="#0B0B0B"/>
+</svg>
