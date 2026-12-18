@@ -173,6 +173,13 @@ function explain(name: string, args?: readonly unknown[]): string {
   }
 }
 
+function encryptingMsg(what: string): string {
+  const first = !encryptedOnce;
+  encryptedOnce = true;
+  return `<b>Encrypting ${what} in this browser…</b><br>Building a zero-knowledge proof takes about ${first ? '20' : '15'} seconds${first ? ' the first time, while the encryption key downloads' : ''}. Keep this tab open.`;
+}
+let encryptedOnce = false;
+
 // ================================================================ chain reads
 
 const pool = () => S.dep!.pool;
@@ -334,6 +341,8 @@ async function connect() {
     provider.on?.('chainChanged', () => location.reload());
     loadPermit();
     render();
+    // Warm up the encryption engine in the background so the first order is faster.
+    getFhevm(S.dep!).catch(() => {});
     await refresh();
   } catch (e) {
     toast(errMsg(e), 'err');
@@ -425,7 +434,7 @@ const placeOrder = () =>
   busy('order', async () => {
     const amt = parsedAmount();
     if (!amt) return toast('Enter an amount.', 'err');
-    const t = toast('Encrypting your order in this browser…', '', 0);
+    const t = toast(encryptingMsg('your order'), '', 0);
     let enc;
     try {
       const fhe = await getFhevm(S.dep!);
@@ -462,7 +471,7 @@ const placeGhost = () =>
       trig = 0n;
     }
     if (trig <= 0n) return toast('Enter a trigger price.', 'err');
-    const t = toast('Encrypting amount, trigger price and direction…', '', 0);
+    const t = toast(encryptingMsg('amount, trigger price and direction'), '', 0);
     let enc;
     try {
       const fhe = await getFhevm(S.dep!);

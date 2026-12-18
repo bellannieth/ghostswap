@@ -43,6 +43,8 @@ const BSC_TESTNET_RPCS = [
   'https://data-seed-prebsc-2-s1.bnbchain.org:8545',
 ];
 
+const SEPOLIA_RPCS = ['https://ethereum-sepolia-rpc.publicnode.com', 'https://sepolia.drpc.org'];
+
 export const publicClient: PublicClient = createPublicClient({
   chain,
   transport: IS_LOCAL
@@ -161,8 +163,21 @@ export function getFhevm(dep: Deployment): Promise<FhevmClient> {
       const fchain = defineFhevmChain(dep.fhevmChain as Parameters<typeof defineFhevmChain>[0]);
       client = createFhevmCleartextClient({ publicClient, chain: fchain }) as unknown as FhevmClient;
     } else {
-      const { bscTestnet: fhevmBscTestnet } = await import('@fhevm/sdk/chains');
-      client = sdk.createFhevmClient({ publicClient, chain: fhevmBscTestnet }) as unknown as FhevmClient;
+      const [{ bscTestnet: fhevmBscTestnet, sepolia: fhevmSepolia }, { sepolia }] = await Promise.all([
+        import('@fhevm/sdk/chains'),
+        import('viem/chains'),
+      ]);
+      // Zama records the active FHE public key on Ethereum (Sepolia for testnet). The SDK checks the key the relayer
+      // serves against that record before encrypting, so it needs a read-only Sepolia connection.
+      const sepoliaClient = createPublicClient({
+        chain: sepolia,
+        transport: fallback(SEPOLIA_RPCS.map((u) => http(u, { timeout: 10_000, retryCount: 1 }))),
+      });
+      client = sdk.createFhevmClient({
+        publicClient,
+        chain: fhevmBscTestnet,
+        options: { keyVerification: { chain: fhevmSepolia, client: sepoliaClient } },
+      } as Parameters<typeof sdk.createFhevmClient>[0]) as unknown as FhevmClient;
     }
     await client.ready;
     return client;
