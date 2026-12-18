@@ -7,8 +7,9 @@ who can see what, and where its limits are.
 - [2. Building blocks](#2-building-blocks)
 - [3. Ghost Swap: sealed-batch swaps and hidden stop-losses](#3-ghost-swap-sealed-batch-swaps-and-hidden-stop-losses)
 - [4. Ghost Launch: fair launches with sealed bids](#4-ghost-launch-fair-launches-with-sealed-bids)
-- [5. Security considerations](#5-security-considerations)
-- [6. Path to mainnet](#6-path-to-mainnet)
+- [5. Ghost Pay: private payments with AnomaPay](#5-ghost-pay-private-payments-with-anomapay)
+- [6. Security considerations](#6-security-considerations)
+- [7. Path to mainnet](#7-path-to-mainnet)
 
 ## 1. Overview
 
@@ -21,7 +22,7 @@ Ghost Agent is one app with several modules. Each removes one of these leaks:
 | ------------ | ----------------------------------------------- | ---------- | ------------------- |
 | Ghost Swap   | Order size, direction and stop prices           | Zama FHE   | Live on BSC Testnet |
 | Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE   | Live on BSC Testnet |
-| Ghost Pay    | Who paid whom, and how much                     | AnomaPay   | Building            |
+| Ghost Pay    | Who paid whom, and how much                     | AnomaPay   | Live on BNB Chain   |
 | Ghost Route  | The user's IP address and network metadata      | Nym        | Building            |
 | Ghost Raise  | Individual contributions to a fundraising vault | Flap       | Building            |
 
@@ -177,7 +178,71 @@ and the allocation formula are in the contract code.
 
 Seed a Ghost Swap pool for each successful launch, so the token trades in sealed batches from its first block.
 
-## 5. Security considerations
+## 5. Ghost Pay: private payments with AnomaPay
+
+### 5.1 Problem
+
+A wallet address is a public bank statement. Paying a supplier, a contributor or a friend from it shows them, and
+everyone else, your balance and your whole history. Payroll from one address shows every salary.
+
+### 5.2 Mechanism
+
+Ghost Pay is a client for [AnomaPay](https://anomapay.app), a shielded payment network that already runs on BNB Chain
+mainnet. It uses AnomaPay's SDK (`@anomaorg/anoma-app-sdk`, Apache-2.0) and AnomaPay's production prover and indexer.
+No Ghost Agent contract or server sits in between.
+
+1. **Account.** The user signs a fixed message with their wallet. Its SHA-256 is the input key material for the SDK's
+   four-key AnomaPay keyring (authority, nullifier, discovery, encryption). The same wallet always opens the same
+   account. On the first unlock on a device the app asks for the signature twice and refuses to continue if the two
+   differ, because a wallet with non-deterministic signatures could not reopen the account later. Keys stay in memory
+   and are dropped on Lock or reload.
+2. **Shield.** The user approves Permit2 once per token, then signs a Permit2 `PermitWitnessTransferFrom` for the exact
+   amount. Its witness is the root of the transaction's action tree, so the signature authorizes only this deposit.
+   AnomaPay's prover generates the proof and submits it; the forwarder contract pulls the tokens and a private resource
+   is created for the user.
+3. **Send.** The app selects the user's unspent resources, creates new resources encrypted to each receiver's AnomaPay
+   address plus change back to the user, signs the action tree with the authority key, and sends the request to the
+   prover. Up to 10 receivers fit in one transaction, which makes payouts and payroll one step.
+4. **Withdraw.** The same, with an ordinary wallet address as the receiver.
+5. **Fees.** AnomaPay charges its fee in the token being moved, as an extra resource paid to its fee address. The app
+   asks the backend for a quote and rebuilds until the fee settles within 5%, then shows payment, fee and total for
+   confirmation before anything is signed.
+6. **Request links.** A link encodes the receiver's AnomaPay address, token and amount in the same format anomapay.app
+   uses. Opening it prefills a private payment.
+
+### 5.3 What stays private
+
+| Value                                                | Who can see it                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| Shielded balance                                     | Only the owner                                                     |
+| Sender, receiver and amount of a payment inside      | Only the two parties                                               |
+| Which deposit funded which payment                   | Nobody                                                             |
+| A deposit: the depositing wallet, token and amount   | Everyone (it is an ERC-20 transfer)                                |
+| A withdrawal: the receiving wallet, token and amount | Everyone                                                           |
+| Total value held by the shielded pool                | Everyone                                                           |
+| The user's discovery key                             | AnomaPay's indexer, which scans the chain for the user's resources |
+
+### 5.4 Trust and limits
+
+- **AnomaPay's prover and indexer** are run by Heliax. The prover sees the transaction it proves. The indexer holds the
+  discovery key, so it can tell which encrypted resources belong to the same account, but it cannot decrypt amounts or
+  spend funds. These are AnomaPay's trust assumptions, not new ones.
+- **Region limits.** AnomaPay's backend refuses some regions (HTTP 451). The app says so instead of failing silently.
+- **Separate from anomapay.app accounts.** anomapay.app derives keys from a passkey bound to its own domain, which no
+  other site can use. A Ghost Pay account is a separate AnomaPay account, and the two can pay each other.
+- **Beta and real funds.** AnomaPay is in beta. Ghost Pay moves real tokens on BNB Chain mainnet; users should start
+  with a small amount.
+
+### 5.5 How it was checked
+
+- The Permit2 typed data matches Uniswap's `@uniswap/permit2-sdk` byte for byte (same EIP-712 hash).
+- Deposits, single and multi-receiver payments, withdrawals and overspending were built with the SDK offline. Every
+  transaction balances: payment + fee + change equals the resources spent.
+- A browser test runs the real page against a mock wallet and recorded backend responses: network switching, the
+  two-signature unlock, address validation, the approve, Permit2 and submit flow, status tracking, request links on a
+  phone, and the region-block message.
+
+## 6. Security considerations
 
 - **No admin powers** in the pool or the launchpad. The pool owner can only call `initialize`, once. The test tokens
   have a minter, used once to seed the pool, and launch tokens can be minted only by the launchpad, once, on success.
@@ -187,9 +252,15 @@ Seed a Ghost Swap pool for each successful launch, so the token trades in sealed
   Transient permissions are used when one contract hands a value to another in the same transaction.
 - **No user secrets.** The app never asks for a seed phrase or private key. Decryption permits are scoped to specific
   contracts and expire after 7 days.
-- **Not audited.** These are testnet contracts with test assets and no real value.
+- **Not audited.** Ghost Swap and Ghost Launch are testnet contracts with test assets and no real value. Ghost Pay
+  uses AnomaPay's protocol (audited by Informal Systems, phase I) and adds no contracts; its client code is not
+  separately audited.
+- **One signature, one account.** The Ghost Pay unlock message names the site and the wallet. Signing it elsewhere
+  would let that site open the account, and the unlock screen says so.
 
-## 6. Path to mainnet
+## 7. Path to mainnet
+
+Ghost Pay is already on mainnet. For the FHE modules:
 
 1. **Real assets.** Replace the test tokens with wrapped confidential tokens (for example cUSDT and a wrapped BNB) and
    remove the faucets.

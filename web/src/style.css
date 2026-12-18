@@ -1297,3 +1297,137 @@ header.top {
     font-size: 21px;
   }
 }
+
+/* ---------------------------------------------------------------- pay */
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--gold);
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.hint.err {
+  color: var(--danger);
+}
+.pay-narrow {
+  max-width: 560px;
+  margin: 0 auto;
+}
+.pay-intro p {
+  color: var(--ink-2);
+  line-height: 1.55;
+  margin: 0 0 12px;
+}
+.pay-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pay-steps li + li {
+  margin-top: 4px;
+}
+.pay-tabs {
+  grid-template-columns: repeat(4, 1fr);
+}
+.pay-tokens {
+  margin-bottom: 4px;
+}
+.pay-rcpt {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  gap: 8px;
+}
+.pay-rcpt .field + .field {
+  margin-top: 0;
+}
+.field input.small {
+  font-size: 14px;
+  padding: 6px 0;
+}
+.field code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--ink);
+}
+.pay-addr,
+.pay-link {
+  margin-top: 10px;
+}
+.pay-bals {
+  display: grid;
+  gap: 6px;
+}
+.pay-bal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.pay-bal b {
+  font-size: 17px;
+  font-weight: 500;
+}
+.pay-review {
+  margin: 14px 0 0;
+  grid-template-columns: repeat(3, 1fr);
+}
+.pay-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pay-actions .btn.big {
+  margin-top: 0;
+}
+.pay-note {
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+}
+.pay-act {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+.pay-act:first-of-type {
+  border-top: 0;
+}
+.pay-act a {
+  color: var(--gold);
+}
+@media (max-width: 520px) {
+  .pay-rcpt {
+    grid-template-columns: 1fr;
+  }
+  .pay-review {
+    grid-template-columns: 1fr;
+  }
+  .pay-tabs button {
+    font-size: 13px;
+    padding: 9px 4px;
+  }
+}

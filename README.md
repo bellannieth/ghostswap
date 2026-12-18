@@ -6,12 +6,13 @@
 | ---------------- | ----------------------------------------------------------------------- | ---------- | ----------------------- |
 | **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE   | **Live on BSC Testnet** |
 | **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE   | **Live on BSC Testnet** |
+| **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay   | **Live on BNB Chain**   |
 | Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet         | Nym        | Building                |
 | Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Flap       | Building                |
-| Ghost Pay        | Private payments: shield once, then pay without showing who or how much | AnomaPay   | Building                |
 
-Everything runs on BSC Testnet with test tokens, so nobody needs real funds. Modules marked Building are not simulated:
-they show how they will work until the real flow ships.
+Ghost Swap and Ghost Launch run on BSC Testnet with test tokens. Ghost Pay runs on BNB Chain mainnet through AnomaPay
+and moves real tokens, so start with a small amount. Modules marked Building are not simulated: they show how they will
+work until the real flow ships.
 
 **How it works, what stays private and the limits of each module: [WHITEPAPER.md](WHITEPAPER.md).**
 
@@ -100,7 +101,7 @@ It covers:
 ## Stack
 
 Solidity 0.8.27 · `@fhevm/solidity` · Hardhat 3 + `@fhevm/hardhat-plugin-v3` · `@fhevm/sdk` (browser encryption,
-user and public decryption) · viem · Vite.
+user and public decryption) · `@anomaorg/anoma-app-sdk` (Ghost Pay) · viem · Vite.
 
 ## License
 

@@ -12,7 +12,7 @@ import {
   fallback,
   http,
 } from 'viem';
-import { bscTestnet } from 'viem/chains';
+import { type Chain, bsc, bscTestnet } from 'viem/chains';
 
 import { t } from './i18n';
 
@@ -109,10 +109,32 @@ export function findProvider(waitMs = 2500): Promise<EIP1193Provider | undefined
   });
 }
 
-export async function connectWallet(provider: EIP1193Provider): Promise<{ wallet: WalletClient; account: Address }> {
+/** BNB Smart Chain mainnet: Ghost Pay moves real tokens through AnomaPay there. */
+export const bscMainnet = bsc;
+
+/** What a wallet needs to add a network it doesn't know yet. */
+const ADD_PARAMS: Record<number, { name: string; symbol: string; rpcs: string[]; explorer: string }> = {
+  [bscTestnet.id]: {
+    name: 'BNB Smart Chain Testnet',
+    symbol: 'tBNB',
+    rpcs: BSC_TESTNET_RPCS,
+    explorer: 'https://testnet.bscscan.com',
+  },
+  [bsc.id]: {
+    name: 'BNB Smart Chain',
+    symbol: 'BNB',
+    rpcs: ['https://bsc-dataseed.bnbchain.org', 'https://bsc-rpc.publicnode.com'],
+    explorer: 'https://bscscan.com',
+  },
+};
+
+export async function connectWallet(
+  provider: EIP1193Provider,
+  target: Chain = chain,
+): Promise<{ wallet: WalletClient; account: Address }> {
   const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as Address[];
   if (!accounts?.length) throw new Error(t('The wallet did not share an account.'));
-  await ensureChain(provider);
+  await ensureChain(provider, target);
   const wallet = createWalletClient({ account: accounts[0], chain, transport: custom(provider) });
   return { wallet, account: accounts[0] };
 }
@@ -120,32 +142,34 @@ export async function connectWallet(provider: EIP1193Provider): Promise<{ wallet
 const rejected = (e: unknown) => (e as { code?: number }).code === 4001;
 
 /**
- * Puts the wallet on BSC Testnet. Wallets disagree on error codes for an unknown chain
+ * Puts the wallet on the target network (BSC Testnet unless told otherwise). Wallets disagree on error codes for an unknown chain
  * (MetaMask: 4902, others: -32603, 4200 or none), so any failure other than the user saying
  * no falls through to adding the network, then switching again, then checking the result.
  */
-async function ensureChain(provider: EIP1193Provider) {
-  const hexId = `0x${chain.id.toString(16)}` as Hex;
+export async function ensureChain(provider: EIP1193Provider, target: Chain = chain) {
+  const hexId = `0x${target.id.toString(16)}` as Hex;
   // Some wallets return the chain id as a decimal string or number instead of hex.
-  const onChain = async () => Number(await provider.request({ method: 'eth_chainId' })) === chain.id;
+  const onChain = async () => Number(await provider.request({ method: 'eth_chainId' })) === target.id;
   if (await onChain()) return;
   try {
     await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexId }] });
   } catch (err) {
     if (rejected(err)) throw err;
+    const add = ADD_PARAMS[target.id];
     try {
-      await provider.request({
-        method: 'wallet_addEthereumChain',
-        params: [
-          {
-            chainId: hexId,
-            chainName: 'BNB Smart Chain Testnet',
-            nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
-            rpcUrls: BSC_TESTNET_RPCS,
-            blockExplorerUrls: ['https://testnet.bscscan.com'],
-          },
-        ],
-      });
+      if (add)
+        await provider.request({
+          method: 'wallet_addEthereumChain',
+          params: [
+            {
+              chainId: hexId,
+              chainName: add.name,
+              nativeCurrency: { name: add.symbol, symbol: add.symbol, decimals: 18 },
+              rpcUrls: add.rpcs,
+              blockExplorerUrls: [add.explorer],
+            },
+          ],
+        });
       await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexId }] }).catch(() => {});
     } catch (err2) {
       if (rejected(err2)) throw err2;
@@ -153,9 +177,13 @@ async function ensureChain(provider: EIP1193Provider) {
   }
   if (!(await onChain()))
     throw new Error(
-      t(
-        'Your wallet could not switch to BNB Smart Chain Testnet. Switch the network to BSC Testnet (chain ID 97) in your wallet, then connect again.',
-      ),
+      target.id === bsc.id
+        ? t(
+            'Your wallet could not switch to BNB Smart Chain. Switch the network to BNB Smart Chain (chain ID 56) in your wallet, then try again.',
+          )
+        : t(
+            'Your wallet could not switch to BNB Smart Chain Testnet. Switch the network to BSC Testnet (chain ID 97) in your wallet, then connect again.',
+          ),
     );
 }
 

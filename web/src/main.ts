@@ -17,8 +17,10 @@ import {
   CHAIN_ID,
   IS_LOCAL,
   type Deployment,
+  bscMainnet,
   chain,
   connectWallet,
+  ensureChain,
   findProvider,
   getFhevm,
   loadDeployment,
@@ -28,6 +30,7 @@ import { lang, setLang, t } from './i18n';
 import { TRACKS, type Track, type TrackId, trackById } from './tracks';
 import { bindDocs, docsHtml } from './docs';
 import { createLaunchModule } from './launch';
+import { createPayModule } from './pay';
 import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
 // ================================================================ state
@@ -464,7 +467,7 @@ async function connectWith(o: WalletOption, silent = false) {
       const accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
       if (!accounts?.length) return;
     }
-    const { wallet, account } = await connectWallet(provider);
+    const { wallet, account } = await connectWallet(provider, onPay() ? bscMainnet : chain);
     S.wallet = wallet;
     current = { provider, id: o.id };
     S.account = account;
@@ -476,8 +479,11 @@ async function connectWith(o: WalletOption, silent = false) {
     provider.on?.('accountsChanged', (a: readonly string[]) => {
       if (!a?.[0] || !same(a[0], S.account)) location.reload();
     });
+    // Ghost Pay runs on BNB Chain mainnet and the other modules on BSC Testnet, so the wallet may
+    // move between the two. Each action puts it back on the network it needs before it runs.
     provider.on?.('chainChanged', (c: string) => {
-      if (Number(c) !== chain.id) location.reload();
+      if (Number(c) !== chain.id && Number(c) !== bscMainnet.id) location.reload();
+      else render();
     });
     loadPermit();
     render();
@@ -569,6 +575,14 @@ async function busy(tag: string, fn: () => Promise<unknown>) {
   S.busy = tag;
   render();
   try {
+    if (!onPay() && current) {
+      try {
+        await ensureChain(current.provider, chain);
+      } catch (e) {
+        toast(esc(errMsg(e)), 'err', 9000);
+        return;
+      }
+    }
     await fn();
   } finally {
     S.busy = '';
@@ -857,6 +871,23 @@ const Launch = createLaunchModule({
   gasOptions,
 });
 
+// ================================================================ Ghost Pay
+
+/** True on the Ghost Pay page, which runs on BNB Chain mainnet instead of BSC Testnet. */
+const onPay = () => !S.docs && S.track === 'pay';
+
+const Pay = createPayModule({
+  account: () => S.account,
+  wallet: () => S.wallet,
+  provider: () => current?.provider,
+  busyTag: () => S.busy,
+  render: () => render(),
+  toast,
+  busy,
+  esc,
+  short,
+});
+
 // ================================================================ rendering
 
 function estimate(): string {
@@ -947,7 +978,7 @@ function sidebar() {
     .map(item)
     .join('');
   const links = `<a class="nav-item ${S.docs ? 'on' : ''}" href="#docs" ${S.docs ? 'aria-current="page"' : ''}>${icon(ICON_DOC)}<span class="nav-text"><span class="nav-name">${t('Docs')}</span><span class="nav-sub">${t('Whitepaper')}</span></span></a>${
-    EXPLORER && S.dep
+    EXPLORER && S.dep && !onPay()
       ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
       : ''
   }`;
@@ -972,7 +1003,7 @@ function header() {
     <button class="icon-btn menu-btn" data-act="nav" aria-label="${t('Menu')}">${icon(ICON_MENU)}</button>
     <a class="logo top-logo" href="#swap"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
     <span class="spacer"></span>
-    <span class="pill net"><span class="dot"></span>${IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
+    <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span>${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
     <button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" lang="${lang === 'zh' ? 'en' : 'zh-CN'}">${icon(ICON_GLOBE)}<span>${lang === 'zh' ? 'EN' : '中文'}</span></button>
     ${acct}
   </header>`;
@@ -990,13 +1021,14 @@ function docsView() {
 }
 
 function moduleHero(tr: Track) {
-  const cta = !tr.live
-    ? ''
-    : S.account
-      ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : t('Place a sealed order')} →</button>`
-      : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
+  const cta =
+    !tr.live || tr.id === 'pay'
+      ? ''
+      : S.account
+        ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : t('Place a sealed order')} →</button>`
+        : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
   return `<section class="module-hero">
-    <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${tr.live ? t('Live on BSC Testnet') : t('Building')}</span></div>
+    <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.mainnet ? t('Live on BNB Chain') : t('Live on BSC Testnet')}</span></div>
     <h1>${esc(tr.module)}</h1>
     <p>${t(tr.pitch)}</p>
     ${cta}
@@ -1005,6 +1037,7 @@ function moduleHero(tr: Track) {
 
 function liveModule(tr: Track) {
   if (tr.id === 'launch') return Launch.appView();
+  if (tr.id === 'pay') return Pay.appView();
   return `<div class="grid">
       <div class="stack">${tradeCard()}${walletCard()}</div>
       <div class="stack">${batchCard()}${ledgerCard()}${myCard()}</div>
@@ -1259,6 +1292,11 @@ function footer() {
       : a
         ? `<span class="mono">${short(a)}</span>`
         : '';
+  if (onPay())
+    return `<footer>
+    <span>${t('Ghost Pay moves real tokens on BNB Chain through AnomaPay, which is in beta. Start with a small amount.')}</span>
+    <a href="https://anomapay.app" target="_blank" rel="noopener">AnomaPay</a>
+  </footer>`;
   return `<footer>
     <span>${t('Pool {a}', { a: link(S.dep?.pool) })}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>${S.dep?.launchpad ? `<span>${t('Launchpad {a}', { a: link(S.dep.launchpad) })}</span>` : ''}
     <span>${t('Test tokens only. No real value.')}</span>
@@ -1349,6 +1387,7 @@ function bind() {
     .forEach((el) => el.addEventListener('click', () => cancelGhost(BigInt(el.dataset.cancelghost!))));
 
   Launch.bind(app);
+  Pay.bind(app);
   bindDocs(app);
 
   const amount = document.getElementById('amount') as HTMLInputElement | null;
@@ -1363,7 +1402,7 @@ function bind() {
 
 // ================================================================ boot
 
-const routeFromHash = (): TrackId => trackById(location.hash.slice(1))?.id ?? S.track;
+const routeFromHash = (): TrackId => trackById(location.hash.slice(1).split('?')[0])?.id ?? S.track;
 const docsFromHash = () => location.hash === '#docs';
 
 async function boot() {
@@ -1377,8 +1416,10 @@ async function boot() {
     render();
     window.scrollTo({ top: 0 });
     if (!S.docs && S.track === 'launch') refresh().catch(() => {});
+    if (onPay()) Pay.enter();
   });
   render();
+  if (onPay()) Pay.enter();
   try {
     S.dep = await loadDeployment();
   } catch (e) {

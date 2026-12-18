@@ -12,6 +12,8 @@ export type Track = {
   partner: string;
   module: string;
   live: boolean;
+  /** Runs on BNB Chain mainnet with real tokens (the others run on BSC Testnet). */
+  mainnet?: boolean;
   /** What the module does, in one sentence. */
   pitch: string;
   /** How the module works (shown while it is being built). */
@@ -70,7 +72,8 @@ export const TRACKS: Track[] = [
     id: 'pay',
     partner: 'AnomaPay',
     module: 'Ghost Pay',
-    live: false,
+    live: true,
+    mainnet: true,
     pitch: tx(
       'Private payments on BNB Chain: shield stablecoins once, then pay anyone without showing amounts or who paid whom.',
     ),

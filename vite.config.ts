@@ -10,6 +10,8 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 9000,
   },
+  // The AnomaPay SDK finds its WebAssembly next to its own module; pre-bundling would move it.
+  optimizeDeps: { exclude: ['@anomaorg/anoma-app-sdk', '@anomaorg/arm-bindings'] },
   server: { port: 5173, host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },
 });
