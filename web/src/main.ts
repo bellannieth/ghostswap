@@ -1,0 +1,1085 @@
+import './style.css';
+
+import { type Address, type Hex, type WalletClient, BaseError, formatUnits, getAbiItem, parseUnits } from 'viem';
+
+import { GhostPoolAbi } from './abi/GhostPool';
+import { GhostTokenAbi } from './abi/GhostToken';
+import {
+  CHAIN_ID,
+  IS_LOCAL,
+  type Deployment,
+  chain,
+  connectWallet,
+  getFhevm,
+  injectedProvider,
+  loadDeployment,
+  publicClient,
+} from './chain';
+
+// ================================================================ state
+
+const DEC = 6;
+const ZERO_HANDLE = `0x${'0'.repeat(64)}`;
+const BATCH_STATE = ['Open', 'Closing', 'Settled'] as const;
+const EXPLORER = IS_LOCAL ? '' : 'https://testnet.bscscan.com';
+
+type Order = {
+  id: bigint;
+  trader: Address;
+  batchId: bigint;
+  claimed: boolean;
+  cancelled: boolean;
+  ghostId: bigint;
+  amount0: Hex;
+  amount1: Hex;
+};
+type Ghost = {
+  id: bigint;
+  trader: Address;
+  expiresAt: bigint;
+  closed: boolean;
+  remaining0: Hex;
+  remaining1: Hex;
+  trigger: Hex;
+  above: Hex;
+};
+type Batch = {
+  state: number;
+  openedAt: bigint;
+  marketOrders: number;
+  in0: Hex;
+  in1: Hex;
+  total0: bigint;
+  total1: bigint;
+  num0: bigint;
+  den0: bigint;
+  num1: bigint;
+  den1: bigint;
+  priceAfter: bigint;
+};
+
+const S = {
+  dep: undefined as Deployment | undefined,
+  error: '',
+  account: undefined as Address | undefined,
+  wallet: undefined as WalletClient | undefined,
+  tab: 'swap' as 'swap' | 'ghost',
+  sellToken: 0 as 0 | 1, // 0 = sell gBNB, 1 = sell gUSD
+  amount: '',
+  trigger: '',
+  above: false,
+  days: 3,
+  reserve0: 0n,
+  reserve1: 0n,
+  spot: 0n,
+  currentBatch: 0n,
+  batch: undefined as Batch | undefined,
+  pending: [] as { id: bigint; batch: Batch }[], // closed but not settled
+  minOrders: 3,
+  maxGhosts: 10,
+  liveGhosts: 0,
+  bal0: ZERO_HANDLE as Hex,
+  bal1: ZERO_HANDLE as Hex,
+  operatorOk: false,
+  gas: 0n,
+  feed: [] as Order[],
+  myOrders: [] as Order[],
+  myGhosts: [] as Ghost[],
+  recent: [] as { id: bigint; batch: Batch }[],
+  revealed: new Map<string, bigint | boolean>(), // handle -> clear value
+  busy: '' as string,
+  now: Math.floor(Date.now() / 1000),
+  chainTime: 0,
+  loaded: false,
+};
+
+const app = document.getElementById('app')!;
+
+// ================================================================ helpers
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const sym = (t: 0 | 1) => (t === 0 ? 'gBNB' : 'gUSD');
+function fmt(v: bigint, dp = 4): string {
+  const s = formatUnits(v, DEC);
+  const [i, f = ''] = s.split('.');
+  const fi = Number(i).toLocaleString('en-US');
+  const ff = f.slice(0, dp).replace(/0+$/, '');
+  return ff ? `${fi}.${ff}` : fi;
+}
+const price = (p: bigint) => fmt(p, 2);
+const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const isZero = (h: Hex) => !h || /^0x0*$/.test(h);
+
+function sealed(handle: Hex | undefined, width = 72, render?: (v: bigint | boolean) => string): string {
+  if (handle && S.revealed.has(handle)) {
+    const v = S.revealed.get(handle)!;
+    return `<span class="revealed">${render ? render(v) : typeof v === 'bigint' ? fmt(v) : String(v)}</span>`;
+  }
+  return `<span class="sealed" style="width:${width}px" title="Encrypted: ${handle ?? ''}"></span>`;
+}
+
+function toast(html: string, kind: '' | 'err' = '', ms = 6000) {
+  let box = document.querySelector('.toasts');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'toasts';
+    box.setAttribute('role', 'status');
+    document.body.append(box);
+  }
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<div>${html}</div><button class="x" aria-label="Dismiss">✕</button>`;
+  el.querySelector('.x')!.addEventListener('click', () => el.remove());
+  box.append(el);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+
+function errMsg(e: unknown): string {
+  if (e instanceof BaseError) {
+    const name = (
+      e.walk((x) => !!(x as { data?: { errorName?: string } }).data?.errorName) as {
+        data?: { errorName?: string; args?: readonly unknown[] };
+      } | null
+    )?.data;
+    if (name?.errorName) return explain(name.errorName, name.args);
+    if (/rejected|denied/i.test(e.shortMessage)) return 'You rejected the request in your wallet.';
+    if (/insufficient funds/i.test(e.message))
+      return 'Not enough tBNB for gas. Get some from the BNB Chain testnet faucet.';
+    return e.shortMessage;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
+function explain(name: string, args?: readonly unknown[]): string {
+  switch (name) {
+    case 'BatchNotReady':
+      return `This batch can't close yet. It needs ${S.minOrders} orders and at least ${S.dep?.batchSeconds ?? 60} seconds open.`;
+    case 'FaucetCooldown':
+      return `Faucet already used. Try again after ${new Date(Number(args?.[0] ?? 0) * 1000).toLocaleTimeString()}.`;
+    case 'TooManyGhosts':
+      return 'Ghost order slots are full (2 per address, 10 in total). Cancel one first.';
+    case 'NotOperator':
+      return 'Enable trading first, so the pool can take your sealed order.';
+    case 'WrongBatchState':
+      return 'That batch is not in the right state for this action. Refreshing.';
+    case 'AlreadyDone':
+      return 'Already done.';
+    case 'BatchFull':
+      return 'This batch is full. Wait for it to close.';
+    default:
+      return name;
+  }
+}
+
+// ================================================================ chain reads
+
+const pool = () => S.dep!.pool;
+const tok = (t: 0 | 1) => (t === 0 ? S.dep!.token0 : S.dep!.token1);
+
+async function readBatch(id: bigint): Promise<Batch> {
+  return (await publicClient.readContract({
+    address: pool(),
+    abi: GhostPoolAbi,
+    functionName: 'getBatch',
+    args: [id],
+  })) as Batch;
+}
+
+async function refresh() {
+  if (!S.dep) return;
+  const p = pool();
+  const [r0, r1, spot, cur, minOrders, maxGhosts, live, block] = await Promise.all([
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'reserve0' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'reserve1' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'spotPrice' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'currentBatch' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'MIN_ORDERS' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'MAX_GHOSTS' }),
+    publicClient.readContract({ address: p, abi: GhostPoolAbi, functionName: 'liveGhosts' }),
+    publicClient.getBlock(),
+  ]);
+  Object.assign(S, {
+    reserve0: r0,
+    reserve1: r1,
+    spot,
+    currentBatch: cur,
+    minOrders: Number(minOrders),
+    maxGhosts: Number(maxGhosts),
+    liveGhosts: live.length,
+    chainTime: Number(block.timestamp),
+  });
+  S.batch = await readBatch(cur);
+
+  // Earlier batches: anything still waiting for settlement, plus the latest settled results.
+  const ids: bigint[] = [];
+  for (let i = cur - 1n; i >= 0n && ids.length < 6; i--) ids.push(i);
+  const batches = await Promise.all(ids.map(async (id) => ({ id, batch: await readBatch(id) })));
+  S.pending = batches.filter((b) => b.batch.state === 1);
+  S.recent = batches.filter((b) => b.batch.state === 2).slice(0, 4);
+
+  await Promise.all([refreshFeed(), refreshMine()]);
+  S.loaded = true;
+  render();
+}
+
+// Order events, scanned in chunks (public RPCs cap the block range of a log query).
+let scannedTo = -1n;
+const orderEvents: { orderId: bigint; trader: Address; batchId: bigint; ghostId: bigint; block: bigint }[] = [];
+const ghostEvents: { ghostId: bigint; trader: Address }[] = [];
+
+async function scanEvents() {
+  const head = await publicClient.getBlockNumber();
+  let from = scannedTo < 0n ? BigInt(S.dep!.startBlock) : scannedTo + 1n;
+  const STEP = IS_LOCAL ? 100_000n : 4_000n;
+  const placed = getAbiItem({ abi: GhostPoolAbi, name: 'OrderPlaced' });
+  const ghostPlaced = getAbiItem({ abi: GhostPoolAbi, name: 'GhostPlaced' });
+  while (from <= head) {
+    const to = from + STEP - 1n > head ? head : from + STEP - 1n;
+    const [a, b] = await Promise.all([
+      publicClient.getLogs({ address: pool(), event: placed, fromBlock: from, toBlock: to }),
+      publicClient.getLogs({ address: pool(), event: ghostPlaced, fromBlock: from, toBlock: to }),
+    ]);
+    for (const l of a)
+      orderEvents.push({
+        orderId: l.args.orderId!,
+        trader: l.args.trader!,
+        batchId: l.args.batchId!,
+        ghostId: l.args.ghostId!,
+        block: l.blockNumber!,
+      });
+    for (const l of b) ghostEvents.push({ ghostId: l.args.ghostId!, trader: l.args.trader! });
+    scannedTo = to;
+    from = to + 1n;
+  }
+}
+
+async function getOrders(ids: bigint[]): Promise<Order[]> {
+  return Promise.all(
+    ids.map(async (id) => ({
+      id,
+      ...((await publicClient.readContract({
+        address: pool(),
+        abi: GhostPoolAbi,
+        functionName: 'getOrder',
+        args: [id],
+      })) as Omit<Order, 'id'>),
+    })),
+  );
+}
+
+async function refreshFeed() {
+  await scanEvents();
+  const latest = orderEvents
+    .slice(-10)
+    .reverse()
+    .map((e) => e.orderId);
+  S.feed = await getOrders(latest);
+}
+
+async function refreshMine() {
+  if (!S.account) return;
+  const me = S.account;
+  const [b0, b1, op0, op1, gas] = await Promise.all([
+    publicClient.readContract({
+      address: tok(0),
+      abi: GhostTokenAbi,
+      functionName: 'confidentialBalanceOf',
+      args: [me],
+    }),
+    publicClient.readContract({
+      address: tok(1),
+      abi: GhostTokenAbi,
+      functionName: 'confidentialBalanceOf',
+      args: [me],
+    }),
+    publicClient.readContract({ address: tok(0), abi: GhostTokenAbi, functionName: 'isOperator', args: [me, pool()] }),
+    publicClient.readContract({ address: tok(1), abi: GhostTokenAbi, functionName: 'isOperator', args: [me, pool()] }),
+    publicClient.getBalance({ address: me }),
+  ]);
+  Object.assign(S, { bal0: b0, bal1: b1, operatorOk: op0 && op1, gas });
+
+  const mine = orderEvents.filter((e) => same(e.trader, me)).map((e) => e.orderId);
+  S.myOrders = (await getOrders(mine.slice(-30))).reverse();
+  const ghostIds = ghostEvents.filter((e) => same(e.trader, me)).map((e) => e.ghostId);
+  S.myGhosts = (
+    await Promise.all(
+      ghostIds.map(async (id) => ({
+        id,
+        ...((await publicClient.readContract({
+          address: pool(),
+          abi: GhostPoolAbi,
+          functionName: 'getGhost',
+          args: [id],
+        })) as Omit<Ghost, 'id'>),
+      })),
+    )
+  ).reverse();
+}
+
+// ================================================================ wallet actions
+
+async function connect() {
+  const provider = injectedProvider();
+  if (!provider) {
+    toast('No wallet found. Install MetaMask or open this page in a wallet app’s browser.', 'err', 9000);
+    return;
+  }
+  try {
+    const { wallet, account } = await connectWallet(provider);
+    S.wallet = wallet;
+    S.account = account;
+    provider.on?.('accountsChanged', () => location.reload());
+    provider.on?.('chainChanged', () => location.reload());
+    loadPermit();
+    render();
+    await refresh();
+  } catch (e) {
+    toast(errMsg(e), 'err');
+  }
+}
+
+/** Sends a transaction, shows progress, waits for it to be mined, then refreshes. */
+async function send(label: string, fn: () => Promise<Hex>): Promise<boolean> {
+  const t = toast(`<b>${esc(label)}</b><br>Confirm in your wallet…`, '', 0);
+  try {
+    const hash = await fn();
+    t.querySelector('div')!.innerHTML =
+      `<b>${esc(label)}</b><br>Waiting for the block… ${EXPLORER ? `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">view</a>` : ''}`;
+    const r = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
+    t.remove();
+    if (r.status !== 'success') {
+      toast(`${esc(label)} failed on-chain.`, 'err');
+      return false;
+    }
+    return true;
+  } catch (e) {
+    t.remove();
+    toast(esc(errMsg(e)), 'err', 9000);
+    return false;
+  } finally {
+    refresh().catch(() => {});
+  }
+}
+
+function write(fn: string, address: Address, abi: unknown, args: unknown[]) {
+  return S.wallet!.writeContract({
+    address,
+    abi: abi as typeof GhostPoolAbi,
+    functionName: fn as 'closeBatch',
+    args: args as [],
+    account: S.account!,
+    chain,
+  });
+}
+
+async function busy(tag: string, fn: () => Promise<unknown>) {
+  if (S.busy) return;
+  S.busy = tag;
+  render();
+  try {
+    await fn();
+  } finally {
+    S.busy = '';
+    render();
+  }
+}
+
+const faucet = () =>
+  busy('faucet', async () => {
+    if ((await send('Claim 10 gBNB', () => write('faucet', tok(0), GhostTokenAbi, []))) === false) return;
+    await send('Claim 6,000 gUSD', () => write('faucet', tok(1), GhostTokenAbi, []));
+  });
+
+const enable = () =>
+  busy('enable', async () => {
+    const until = Math.floor(Date.now() / 1000) + 30 * 86400;
+    for (const t of [0, 1] as const) {
+      const ok = await publicClient.readContract({
+        address: tok(t),
+        abi: GhostTokenAbi,
+        functionName: 'isOperator',
+        args: [S.account!, pool()],
+      });
+      if (ok) continue;
+      if (
+        !(await send(`Allow the pool to move your ${sym(t)} (30 days)`, () =>
+          write('setOperator', tok(t), GhostTokenAbi, [pool(), until]),
+        ))
+      )
+        return;
+    }
+  });
+
+function parsedAmount(): bigint | undefined {
+  try {
+    const v = parseUnits(S.amount.trim() || '0', DEC);
+    return v > 0n && v < 2n ** 64n ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const placeOrder = () =>
+  busy('order', async () => {
+    const amt = parsedAmount();
+    if (!amt) return toast('Enter an amount.', 'err');
+    const t = toast('Encrypting your order in this browser…', '', 0);
+    let enc;
+    try {
+      const fhe = await getFhevm(S.dep!);
+      enc = await fhe.encryptValues({
+        values: [
+          { type: 'euint64', value: S.sellToken === 0 ? amt : 0n },
+          { type: 'euint64', value: S.sellToken === 1 ? amt : 0n },
+        ],
+        contractAddress: pool(),
+        userAddress: S.account!,
+      });
+    } catch (e) {
+      t.remove();
+      return toast(`Encryption failed: ${esc(errMsg(e))}`, 'err', 10000);
+    }
+    t.remove();
+    const ok = await send(`Place sealed order`, () =>
+      write('placeOrder', pool(), GhostPoolAbi, [enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof]),
+    );
+    if (ok) {
+      S.amount = '';
+      toast('Order sealed. Only you can see what it is. It settles when the batch closes.');
+    }
+  });
+
+const placeGhost = () =>
+  busy('ghost', async () => {
+    const amt = parsedAmount();
+    if (!amt) return toast('Enter an amount.', 'err');
+    let trig: bigint;
+    try {
+      trig = parseUnits(S.trigger.trim() || '0', DEC);
+    } catch {
+      trig = 0n;
+    }
+    if (trig <= 0n) return toast('Enter a trigger price.', 'err');
+    const t = toast('Encrypting amount, trigger price and direction…', '', 0);
+    let enc;
+    try {
+      const fhe = await getFhevm(S.dep!);
+      enc = await fhe.encryptValues({
+        values: [
+          { type: 'euint64', value: S.sellToken === 0 ? amt : 0n },
+          { type: 'euint64', value: S.sellToken === 1 ? amt : 0n },
+          { type: 'euint64', value: trig },
+          { type: 'ebool', value: S.above },
+        ],
+        contractAddress: pool(),
+        userAddress: S.account!,
+      });
+    } catch (e) {
+      t.remove();
+      return toast(`Encryption failed: ${esc(errMsg(e))}`, 'err', 10000);
+    }
+    t.remove();
+    const expires = BigInt(S.chainTime || Math.floor(Date.now() / 1000)) + BigInt(S.days * 86400);
+    const ok = await send('Place ghost order', () =>
+      write('placeGhost', pool(), GhostPoolAbi, [
+        enc.encryptedValues[0],
+        enc.encryptedValues[1],
+        enc.encryptedValues[2],
+        enc.encryptedValues[3],
+        enc.inputProof,
+        expires,
+      ]),
+    );
+    if (ok) {
+      S.amount = '';
+      S.trigger = '';
+      toast('Ghost order placed. Its trigger price is encrypted. It is checked at every batch close.');
+    }
+  });
+
+async function settle(id: bigint) {
+  const b = await readBatch(id);
+  if (b.state !== 1) return true;
+  const t = toast(`Decrypting batch #${id} totals through the Zama network…`, '', 0);
+  let res;
+  try {
+    const fhe = await getFhevm(S.dep!);
+    res = await fhe.decryptPublicValuesWithSignatures({ encryptedValues: [b.in0, b.in1] });
+  } catch (e) {
+    t.remove();
+    toast(`Couldn't get the decryption yet: ${esc(errMsg(e))}. Try "Settle" again in a moment.`, 'err', 10000);
+    return false;
+  }
+  t.remove();
+  return send(`Settle batch #${id}`, () =>
+    write('settleBatch', pool(), GhostPoolAbi, [
+      id,
+      res.checkSignaturesArgs.abiEncodedCleartexts,
+      res.checkSignaturesArgs.decryptionProof,
+    ]),
+  );
+}
+
+const closeAndSettle = () =>
+  busy('close', async () => {
+    const id = S.currentBatch;
+    const ok = await send(`Close batch #${id}`, () => write('closeBatch', pool(), GhostPoolAbi, []));
+    if (ok) await settle(id);
+  });
+
+const settleOnly = (id: bigint) => busy(`settle${id}`, () => settle(id));
+
+const claim = (ids: bigint[]) =>
+  busy('claim', () =>
+    send(ids.length > 1 ? `Claim ${ids.length} payouts` : 'Claim payout', () =>
+      write('claimMany', pool(), GhostPoolAbi, [ids]),
+    ),
+  );
+
+const cancelOrder = (id: bigint) =>
+  busy(`c${id}`, () => send('Cancel order', () => write('cancelOrder', pool(), GhostPoolAbi, [id])));
+const cancelGhost = (id: bigint) =>
+  busy(`g${id}`, () => send('Cancel ghost order', () => write('cancelGhost', pool(), GhostPoolAbi, [id])));
+
+// ================================================================ private view (user decryption)
+
+type Permit = { keyPair: unknown; permit: unknown; expires: number };
+let permit: Permit | undefined;
+const permitKey = () => `ghostswap:permit:${CHAIN_ID}:${S.dep?.pool}:${S.account?.toLowerCase()}`;
+
+async function loadPermit() {
+  try {
+    const raw = localStorage.getItem(permitKey());
+    if (!raw) return;
+    const p = JSON.parse(raw) as { keyPair: unknown; permit: unknown; expires: number };
+    if (p.expires * 1000 < Date.now()) return;
+    const fhe = await getFhevm(S.dep!);
+    permit = {
+      keyPair: await fhe.parseTransportKeyPair(p.keyPair as never),
+      permit: await fhe.parseSignedDecryptionPermit(p.permit as never),
+      expires: p.expires,
+    };
+    render();
+  } catch {
+    permit = undefined;
+  }
+}
+
+async function unlock(): Promise<boolean> {
+  if (permit) return true;
+  const fhe = await getFhevm(S.dep!);
+  const keyPair = await fhe.generateTransportKeyPair();
+  const start = Math.floor(Date.now() / 1000) - 60;
+  const duration = 7 * 86400;
+  toast('Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.');
+  const signed = await fhe.signDecryptionPermit({
+    contractAddresses: [pool(), tok(0), tok(1)],
+    startTimestamp: start,
+    durationSeconds: duration,
+    signerAddress: S.account!,
+    signer: S.wallet!,
+    transportKeyPair: keyPair,
+  });
+  permit = { keyPair, permit: signed, expires: start + duration };
+  try {
+    const store = {
+      keyPair: await fhe.serializeTransportKeyPair({ transportKeyPair: keyPair }),
+      permit: await fhe.serializeSignedDecryptionPermit({ signedPermit: signed }),
+      expires: permit.expires,
+    };
+    localStorage.setItem(
+      permitKey(),
+      JSON.stringify(store, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
+    );
+  } catch {
+    /* storage is a convenience only */
+  }
+  return true;
+}
+
+async function reveal(groups: { contract: Address; handles: Hex[] }[]) {
+  await busy('reveal', async () => {
+    try {
+      await unlock();
+      const fhe = await getFhevm(S.dep!);
+      for (const g of groups) {
+        const hs = [...new Set(g.handles.filter((h) => !isZero(h) && !S.revealed.has(h)))];
+        if (!hs.length) continue;
+        const vals = await fhe.decryptValues({
+          encryptedValues: hs,
+          contractAddress: g.contract,
+          transportKeyPair: permit!.keyPair,
+          signedPermit: permit!.permit,
+        });
+        hs.forEach((h, i) => {
+          const v = vals[i]?.value;
+          S.revealed.set(h, typeof v === 'boolean' ? v : BigInt(v as bigint | number | string));
+        });
+      }
+      for (const h of [S.bal0, S.bal1]) if (isZero(h)) S.revealed.set(h, 0n);
+    } catch (e) {
+      toast(`Couldn't decrypt: ${esc(errMsg(e))}`, 'err', 9000);
+    }
+  });
+}
+
+function revealAll() {
+  const orderHandles = S.myOrders.flatMap((o) => [o.amount0, o.amount1]);
+  const ghostHandles = S.myGhosts.flatMap((g) => [g.remaining0, g.remaining1, g.trigger, g.above]);
+  return reveal([
+    { contract: tok(0), handles: [S.bal0] },
+    { contract: tok(1), handles: [S.bal1] },
+    { contract: pool(), handles: [...orderHandles, ...ghostHandles] },
+  ]);
+}
+
+// ================================================================ rendering
+
+function estimate(): string {
+  const amt = parsedAmount();
+  if (!amt || !S.reserve0) return '—';
+  const out = S.sellToken === 0 ? (amt * S.reserve1) / S.reserve0 : (amt * S.reserve0) / S.reserve1;
+  return `≈ ${fmt(out)} ${sym(S.sellToken === 0 ? 1 : 0)}`;
+}
+
+function batchCountdown(): { secsLeft: number; ready: boolean } {
+  const b = S.batch;
+  if (!b || !S.dep) return { secsLeft: 0, ready: false };
+  const now = Math.max(S.now, S.chainTime);
+  const secsLeft = Math.max(0, Number(b.openedAt) + S.dep.batchSeconds - now);
+  return { secsLeft, ready: secsLeft === 0 && b.marketOrders >= S.minOrders };
+}
+
+function orderLabel(o: Order): string {
+  const a0 = S.revealed.get(o.amount0) as bigint | undefined;
+  const a1 = S.revealed.get(o.amount1) as bigint | undefined;
+  if (a0 === undefined || a1 === undefined) return `${sealed(o.amount0, 110)}`;
+  if (a0 === 0n && a1 === 0n)
+    return o.ghostId
+      ? '<span class="muted">Not triggered (0)</span>'
+      : '<span class="muted">0 (balance too low)</span>';
+  const parts = [];
+  if (a0) parts.push(`Sell ${fmt(a0)} gBNB`);
+  if (a1) parts.push(`Sell ${fmt(a1)} gUSD`);
+  return `<span class="revealed">${parts.join(' + ')}</span>`;
+}
+
+function batchStatus(o: Order): { label: string; cls: string } {
+  if (o.cancelled) return { label: 'Cancelled', cls: 'ink' };
+  if (o.claimed) return { label: 'Claimed', cls: 'ok' };
+  if (o.batchId === S.currentBatch) return { label: 'Sealed · waiting', cls: '' };
+  const pending = S.pending.some((p) => p.id === o.batchId);
+  if (pending) return { label: 'Settling', cls: '' };
+  return { label: 'Ready to claim', cls: 'ok' };
+}
+
+function render() {
+  if (S.error) {
+    app.innerHTML = `<div class="wrap">${header()}<div class="card" style="margin-top:32px"><h2>Not available</h2><p>${esc(S.error)}</p></div></div>`;
+    return;
+  }
+  const focusId = document.activeElement?.id;
+  const caret = (document.activeElement as HTMLInputElement | null)?.selectionStart ?? null;
+  app.innerHTML = `<div class="wrap">${header()}${hero()}
+    <div class="grid">
+      <div class="stack">${tradeCard()}${walletCard()}</div>
+      <div class="stack">${batchCard()}${ledgerCard()}${myCard()}${howCard()}</div>
+    </div>
+    ${footer()}</div>`;
+  bind();
+  if (focusId) {
+    const el = document.getElementById(focusId) as HTMLInputElement | null;
+    if (el) {
+      el.focus();
+      if (caret !== null && 'setSelectionRange' in el) el.setSelectionRange(caret, caret);
+    }
+  }
+}
+
+function header() {
+  const acct = S.account
+    ? `<span class="pill mono" title="${S.account}">${short(S.account)}</span>`
+    : `<button class="btn sm" data-act="connect">Connect wallet</button>`;
+  return `<header class="top">
+    <a class="logo" href="./"><span class="bar"></span>GHOST SWAP</a>
+    <span class="spacer"></span>
+    <span class="pill net"><span class="dot"></span>${IS_LOCAL ? 'Local node' : 'BSC Testnet'}</span>
+    ${acct}
+  </header>`;
+}
+
+function hero() {
+  return `<section class="hero">
+    <h1>Trade where bots <span class="redact">can't</span> see.</h1>
+    <div>
+      <p>Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.</p>
+      <div class="facts">
+        <span>Amounts and direction encrypted with Zama FHE</span>
+        <span>Opposite orders match at spot price, with no fee</span>
+        <span>Stop-loss and take-profit prices stay hidden</span>
+      </div>
+    </div>
+  </section>`;
+}
+
+function tradeCard() {
+  const connected = !!S.account;
+  const from = S.sellToken;
+  const to = from === 0 ? 1 : 0;
+  const tokenChip = (t: 0 | 1) => `<span class="token ${t === 1 ? 'usd' : ''}"><i></i>${sym(t)}</span>`;
+  const isGhost = S.tab === 'ghost';
+
+  let action: string;
+  if (!connected) action = `<button class="btn big" data-act="connect">Connect wallet</button>`;
+  else if (!S.operatorOk)
+    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}Enable trading</button>
+      <p class="hint">One-time: lets the pool take the amount you encrypt. It can never see that amount.</p>`;
+  else if (isGhost)
+    action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}Encrypt &amp; place ghost order</button>`;
+  else
+    action = `<button class="btn big" data-act="order" ${S.busy ? 'disabled' : ''}>${S.busy === 'order' ? '<span class="spin"></span>' : ''}Encrypt &amp; place order</button>`;
+
+  const ghostFields = isGhost
+    ? `<div class="field" style="margin-top:8px">
+        <label for="trigger"><span>Trigger price (gUSD per gBNB)</span><span>spot ${price(S.spot)}</span></label>
+        <div class="row"><input id="trigger" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(S.trigger)}" /></div>
+        <div class="seg" style="margin-top:8px">
+          <button data-above="0" aria-pressed="${!S.above}">Fire when price ≤ trigger</button>
+          <button data-above="1" aria-pressed="${S.above}">Fire when price ≥ trigger</button>
+        </div>
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label><span>Expires after</span></label>
+        <div class="seg">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d} day${d > 1 ? 's' : ''}</button>`).join('')}</div>
+      </div>
+      <p class="hint"><b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: ${S.liveGhosts}/${S.maxGhosts}.</p>`
+    : `<p class="hint">Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).</p>`;
+
+  return `<section class="card" aria-label="Trade">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="swap" aria-selected="${!isGhost}">Sealed swap</button>
+      <button role="tab" data-tab="ghost" aria-selected="${isGhost}">Ghost order</button>
+    </div>
+    <div class="field">
+      <label for="amount"><span>${isGhost ? 'If triggered, sell' : 'You sell'}</span><span>${connected ? `balance ${sealed(from === 0 ? S.bal0 : S.bal1, 56)}` : ''}</span></label>
+      <div class="row"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(S.amount)}" />${tokenChip(from)}</div>
+    </div>
+    <button class="flip" data-act="flip" aria-label="Switch direction">↓</button>
+    <div class="field">
+      <label><span>You receive</span><span class="mono">${isGhost ? '' : estimate()}</span></label>
+      <div class="row"><input disabled value="${isGhost ? 'at trigger' : 'at batch price'}" style="font-size:16px;color:var(--ink-3)" />${tokenChip(to)}</div>
+    </div>
+    ${ghostFields}
+    ${action}
+  </section>`;
+}
+
+function walletCard() {
+  if (!S.account) {
+    return `<section class="card"><h2>Get started</h2><ol class="steps">
+      <li><span><b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.</span></li>
+      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">BNB Chain faucet</a>, and gBNB/gUSD here.</span></li>
+      <li><span><b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.</span></li>
+    </ol></section>`;
+  }
+  const lowGas = !IS_LOCAL && S.gas < 2_000_000_000_000_000n;
+  return `<section class="card">
+    <h2>Your encrypted balances <span class="right"><button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? 'Refresh private view' : 'Reveal (only to you)'}</button></span></h2>
+    <div class="balances">
+      <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 90)}</b></div>
+      <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 90)}</b></div>
+    </div>
+    <p class="hint">On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}Get 10 gBNB + 6,000 gUSD</button>
+      ${!IS_LOCAL ? `<a class="btn ghost sm" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">tBNB faucet ↗</a>` : ''}
+    </div>
+    ${lowGas ? `<p class="hint" style="color:var(--warn)">You have ${Number(formatUnits(S.gas, 18)).toFixed(4)} tBNB. Get a little from the faucet to pay gas.</p>` : ''}
+  </section>`;
+}
+
+function batchCard() {
+  const b = S.batch;
+  if (!b) return `<section class="card"><h2>Current batch</h2><p class="empty">Loading…</p></section>`;
+  const { secsLeft, ready } = batchCountdown();
+  const n = b.marketOrders;
+  const meter = Array.from(
+    { length: Math.max(S.minOrders, Math.min(n, 12)) },
+    (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`,
+  ).join('');
+  const need = Math.max(0, S.minOrders - n);
+  const mm = String(Math.floor(secsLeft / 60)).padStart(1, '0');
+  const ss = String(secsLeft % 60).padStart(2, '0');
+  const status = ready
+    ? `<span class="stamp ok">Ready to close</span>`
+    : need
+      ? `<span class="stamp">Needs ${need} more order${need > 1 ? 's' : ''}</span>`
+      : `<span class="stamp">Closes in ${mm}:${ss}</span>`;
+
+  const pending = S.pending
+    .map(
+      (
+        p,
+      ) => `<div class="item" style="margin-top:10px"><div><div class="what">Batch #${p.id} is sealed</div><div class="sub">Its totals are being decrypted. Anyone can submit the result.</div></div>
+      <button class="btn sm" data-settle="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy === `settle${p.id}` ? '<span class="spin"></span>' : ''}Settle</button></div>`,
+    )
+    .join('');
+
+  return `<section class="card" aria-live="polite">
+    <h2>Current batch <span class="right">${status}</span></h2>
+    <div class="batch-head"><span class="num">#${S.currentBatch}</span><span class="muted">${n} sealed order${n === 1 ? '' : 's'} · ${S.liveGhosts} ghost order${S.liveGhosts === 1 ? '' : 's'} watching</span></div>
+    <div class="meter" aria-hidden="true">${meter}</div>
+    <div class="kv">
+      <div><small>Spot price</small><b>${price(S.spot)}</b></div>
+      <div><small>Pool gBNB</small><b>${fmt(S.reserve0, 2)}</b></div>
+      <div><small>Pool gUSD</small><b>${fmt(S.reserve1, 0)}</b></div>
+    </div>
+    ${
+      S.account
+        ? `<button class="btn ${ready ? '' : 'ghost'}" style="width:100%;margin-top:14px" data-act="close" ${!ready || S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}Close &amp; settle batch #${S.currentBatch}</button>
+         <p class="hint">Anyone can close a batch once it has ${S.minOrders} orders and ${S.dep?.batchSeconds ?? 60}s have passed. Only the two batch totals are ever decrypted.</p>`
+        : ''
+    }
+    ${pending}
+  </section>`;
+}
+
+function ledgerCard() {
+  const rows = S.feed
+    .map((o) => {
+      const mine = same(o.trader, S.account);
+      const st = BATCH_STATE[o.batchId === S.currentBatch ? 0 : S.pending.some((p) => p.id === o.batchId) ? 1 : 2];
+      return `<tr class="${mine ? 'mine' : ''}">
+        <td class="num">#${o.id}</td>
+        <td class="num hide-sm">${short(o.trader)}${mine ? ' <span class="muted">(you)</span>' : ''}</td>
+        <td>${o.ghostId ? '<span class="muted">ghost check</span>' : 'order'}</td>
+        <td>${sealed(o.amount0, 64)}</td>
+        <td>${sealed(o.amount1, 64)}</td>
+        <td class="num muted hide-sm">#${o.batchId} ${st}</td>
+      </tr>`;
+    })
+    .join('');
+  const latest = S.recent[0];
+  const settled = latest
+    ? `<div class="split" style="margin-top:14px">
+        <div><h3>Batch #${latest.id} · public result</h3>
+          <div class="line"><span class="muted">gBNB sold in</span><span class="mono">${fmt(latest.batch.total0)}</span></div>
+          <div class="line"><span class="muted">gUSD sold in</span><span class="mono">${fmt(latest.batch.total1)}</span></div>
+          <div class="line"><span class="muted">Price after</span><span class="mono">${price(latest.batch.priceAfter)}</span></div></div>
+        <div><h3>Still secret</h3>
+          <div class="line"><span class="muted">Who sold what</span>${sealed(undefined, 60)}</div>
+          <div class="line"><span class="muted">Each order's size</span>${sealed(undefined, 60)}</div>
+          <div class="line"><span class="muted">Ghost trigger prices</span>${sealed(undefined, 60)}</div></div>
+      </div>`
+    : '';
+  return `<section class="card">
+    <h2>What the chain sees <span class="right muted">latest orders</span></h2>
+    ${
+      rows
+        ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>Order</th><th class="hide-sm">Trader</th><th>Type</th><th>gBNB in</th><th>gUSD in</th><th class="hide-sm">Batch</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="empty">No orders yet. Be the first: everyone will see a black bar.</p>`
+    }
+    ${settled}
+  </section>`;
+}
+
+function myCard() {
+  if (!S.account) return '';
+  const claimable = S.myOrders.filter((o) => batchStatus(o).label === 'Ready to claim');
+  // A ghost's check is worth claiming only if it fired. Once revealed, skip the zero ones.
+  const worthClaiming = claimable.filter(
+    (o) => !(S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n),
+  );
+  const orders = S.myOrders
+    // Ghost checks that were claimed, or are revealed as zero, are noise: show only the newest one.
+    .filter((o, i, all) => {
+      if (!o.ghostId) return true;
+      const zero = S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n;
+      if (!o.claimed && !zero) return true;
+      return all.findIndex((x) => x.ghostId === o.ghostId) === i;
+    })
+    .slice(0, 12)
+    .map((o) => {
+      const st = batchStatus(o);
+      const noFill = !!o.ghostId && S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n;
+      const btn = noFill
+        ? `<span class="stamp ink">No fill</span>`
+        : st.label === 'Sealed · waiting' && !o.ghostId
+          ? `<button class="btn ghost sm" data-cancel="${o.id}" ${S.busy ? 'disabled' : ''}>Cancel</button>`
+          : st.label === 'Ready to claim'
+            ? `<button class="btn sm" data-claim="${o.id}" ${S.busy ? 'disabled' : ''}>Claim</button>`
+            : `<span class="stamp ${st.cls}">${st.label}</span>`;
+      return `<div class="item"><div><div class="what">${orderLabel(o)}</div><div class="sub">Order #${o.id} · batch #${o.batchId}${o.ghostId ? ` · from ghost #${o.ghostId}` : ''} · ${st.label}</div></div>${btn}</div>`;
+    })
+    .join('');
+  const ghosts = S.myGhosts
+    .filter((g) => !g.closed)
+    .map((g) => {
+      const trig = sealed(g.trigger, 60, (v) => price(v as bigint));
+      const dir = S.revealed.has(g.above) ? (S.revealed.get(g.above) ? '≥' : '≤') : sealed(g.above, 14);
+      const r0 = S.revealed.get(g.remaining0) as bigint | undefined;
+      const r1 = S.revealed.get(g.remaining1) as bigint | undefined;
+      const left =
+        r0 === undefined || r1 === undefined
+          ? sealed(g.remaining0, 70)
+          : r0 === 0n && r1 === 0n
+            ? '<span class="muted">fired (nothing left)</span>'
+            : `<span class="revealed">${r0 ? `${fmt(r0)} gBNB` : `${fmt(r1)} gUSD`} waiting</span>`;
+      const expired = Number(g.expiresAt) < Math.max(S.now, S.chainTime);
+      return `<div class="item"><div><div class="what">Ghost #${g.id}: fire when price ${dir} ${trig}</div><div class="sub">${left} · ${expired ? 'expired' : `expires ${new Date(Number(g.expiresAt) * 1000).toLocaleString()}`}</div></div>
+        <button class="btn ghost sm" data-cancelghost="${g.id}" ${S.busy ? 'disabled' : ''}>${expired ? 'Withdraw' : 'Cancel'}</button></div>`;
+    })
+    .join('');
+  return `<section class="card">
+    <h2>Your orders <span class="right">${
+      worthClaiming.length > 1
+        ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>Claim all (${worthClaiming.length})</button>`
+        : ''
+    }</span></h2>
+    ${ghosts ? `<div class="list" style="margin-bottom:10px">${ghosts}</div>` : ''}
+    <div class="list">${orders || '<p class="empty">No orders yet.</p>'}</div>
+    ${S.myOrders.length || S.myGhosts.length ? `<p class="hint">Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.</p>` : ''}
+  </section>`;
+}
+
+function howCard() {
+  return `<section class="card">
+    <h2>How it stays private</h2>
+    <ol class="steps">
+      <li><span><b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.</span></li>
+      <li><span><b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.</span></li>
+      <li><span><b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.</span></li>
+      <li><span><b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.</span></li>
+    </ol>
+    <p class="hint"><b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs ${S.minOrders} orders, and why more traders means more privacy.</p>
+  </section>`;
+}
+
+function footer() {
+  const link = (a?: string) =>
+    a && EXPLORER
+      ? `<a href="${EXPLORER}/address/${a}#code" target="_blank" rel="noopener" class="mono">${short(a)}</a>`
+      : a
+        ? `<span class="mono">${short(a)}</span>`
+        : '';
+  return `<footer>
+    <span>Pool ${link(S.dep?.pool)}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>
+    <span>Test tokens only. No real value.</span>
+    <a href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">Source</a>
+  </footer>`;
+}
+
+// ================================================================ events
+
+function bind() {
+  app.querySelectorAll<HTMLElement>('[data-act]').forEach((el) =>
+    el.addEventListener('click', () => {
+      const a = el.dataset.act;
+      if (a === 'connect') connect();
+      else if (a === 'enable') enable();
+      else if (a === 'faucet') faucet();
+      else if (a === 'order') placeOrder();
+      else if (a === 'ghost') placeGhost();
+      else if (a === 'close') closeAndSettle();
+      else if (a === 'reveal') revealAll();
+      else if (a === 'flip') {
+        S.sellToken = S.sellToken === 0 ? 1 : 0;
+        render();
+      }
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
+    el.addEventListener('click', () => {
+      S.tab = el.dataset.tab as 'swap' | 'ghost';
+      render();
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-above]').forEach((el) =>
+    el.addEventListener('click', () => {
+      S.above = el.dataset.above === '1';
+      render();
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-days]').forEach((el) =>
+    el.addEventListener('click', () => {
+      S.days = Number(el.dataset.days);
+      render();
+    }),
+  );
+  app
+    .querySelectorAll<HTMLElement>('[data-settle]')
+    .forEach((el) => el.addEventListener('click', () => settleOnly(BigInt(el.dataset.settle!))));
+  app
+    .querySelectorAll<HTMLElement>('[data-claim]')
+    .forEach((el) => el.addEventListener('click', () => claim([BigInt(el.dataset.claim!)])));
+  app
+    .querySelectorAll<HTMLElement>('[data-claimall]')
+    .forEach((el) => el.addEventListener('click', () => claim(el.dataset.claimall!.split(',').map(BigInt))));
+  app
+    .querySelectorAll<HTMLElement>('[data-cancel]')
+    .forEach((el) => el.addEventListener('click', () => cancelOrder(BigInt(el.dataset.cancel!))));
+  app
+    .querySelectorAll<HTMLElement>('[data-cancelghost]')
+    .forEach((el) => el.addEventListener('click', () => cancelGhost(BigInt(el.dataset.cancelghost!))));
+
+  const amount = document.getElementById('amount') as HTMLInputElement | null;
+  amount?.addEventListener('input', () => {
+    S.amount = amount.value.replace(/[^0-9.]/g, '');
+    const est = amount.closest('.card')?.querySelectorAll('.field label .mono')[0];
+    if (est && S.tab === 'swap') est.textContent = estimate();
+  });
+  const trigger = document.getElementById('trigger') as HTMLInputElement | null;
+  trigger?.addEventListener('input', () => (S.trigger = trigger.value.replace(/[^0-9.]/g, '')));
+}
+
+// ================================================================ boot
+
+async function boot() {
+  render();
+  try {
+    S.dep = await loadDeployment();
+  } catch (e) {
+    S.error = errMsg(e);
+    render();
+    return;
+  }
+  render();
+  try {
+    await refresh();
+  } catch (e) {
+    toast(`Couldn't reach BSC Testnet: ${esc(errMsg(e))}. Retrying…`, 'err');
+  }
+  // Reconnect silently if the wallet already trusts this site.
+  const provider = injectedProvider();
+  if (provider) {
+    try {
+      const accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
+      if (accounts?.length) await connect();
+    } catch {
+      /* not connected */
+    }
+  }
+  setInterval(() => {
+    S.now = Math.floor(Date.now() / 1000);
+    S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
+    const el = document.querySelector('.card[aria-live] .stamp');
+    if (el && !S.busy) {
+      const { secsLeft, ready } = batchCountdown();
+      const need = Math.max(0, S.minOrders - (S.batch?.marketOrders ?? 0));
+      if (!need && !ready && secsLeft > 0)
+        el.textContent = `Closes in ${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, '0')}`;
+      else if (ready && el.textContent !== 'Ready to close') render();
+    }
+  }, 1000);
+  setInterval(
+    () => {
+      if (!S.busy && document.visibilityState === 'visible' && !(document.activeElement instanceof HTMLInputElement))
+        refresh().catch(() => {});
+    },
+    IS_LOCAL ? 3000 : 8000,
+  );
+}
+
+boot();
