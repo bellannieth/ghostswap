@@ -37,7 +37,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc -p web/tsconfig.json",
     "lint": "eslint .",
-    "clean": "rimraf ./artifacts ./cache ./coverage ./web/dist ./*.tsbuildinfo"
+    "clean": "rimraf ./artifacts ./cache ./coverage ./web/dist ./*.tsbuildinfo",
+    "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

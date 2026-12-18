@@ -10,17 +10,18 @@ import {
   type Deployment,
   chain,
   connectWallet,
+  findProvider,
   getFhevm,
-  injectedProvider,
   loadDeployment,
   publicClient,
 } from './chain';
+import { lang, setLang, t } from './i18n';
 
 // ================================================================ state
 
 const DEC = 6;
 const ZERO_HANDLE = `0x${'0'.repeat(64)}`;
-const BATCH_STATE = ['Open', 'Closing', 'Settled'] as const;
+const BATCH_STATE = ['Open', 'Closing', 'Settled'] as const; // translated at render time
 const EXPLORER = IS_LOCAL ? '' : 'https://testnet.bscscan.com';
 const TBNB_FAUCET = 'https://www.bnbchain.org/en/testnet-faucet';
 const TBNB_BOT = 'https://t.me/faucet_trade_bot';
@@ -28,8 +29,8 @@ const TBNB_BOT = 'https://t.me/faucet_trade_bot';
 /** The two ways to get test BNB for gas. */
 function gasOptions(): string {
   return `<div class="gas-options">
-    <a class="btn ghost" href="${TBNB_FAUCET}" target="_blank" rel="noopener"><span><b>Option 1</b> · BNB Chain faucet ↗<small>Official. Needs a small BNB balance on mainnet.</small></span></a>
-    <a class="btn ghost" href="${TBNB_BOT}" target="_blank" rel="noopener"><span><b>Option 2</b> · @faucet_trade_bot on Telegram ↗<small>No requirements. Third-party: only ever give it your address.</small></span></a>
+    <a class="btn ghost" href="${TBNB_FAUCET}" target="_blank" rel="noopener"><span>${t('<b>Option 1</b> · BNB Chain faucet ↗')}<small>${t('Official. Needs a small BNB balance on mainnet.')}</small></span></a>
+    <a class="btn ghost" href="${TBNB_BOT}" target="_blank" rel="noopener"><span>${t('<b>Option 2</b> · @faucet_trade_bot on Telegram ↗')}<small>${t('No requirements. Third-party: only ever give it your address.')}</small></span></a>
   </div>`;
 }
 
@@ -154,9 +155,8 @@ function errMsg(e: unknown): string {
       } | null
     )?.data;
     if (name?.errorName) return explain(name.errorName, name.args);
-    if (/rejected|denied/i.test(e.shortMessage)) return 'You rejected the request in your wallet.';
-    if (/insufficient funds/i.test(e.message))
-      return 'Not enough tBNB for gas. Get some from the BNB Chain testnet faucet.';
+    if (/rejected|denied/i.test(e.shortMessage)) return t('You rejected the request in your wallet.');
+    if (/insufficient funds/i.test(e.message)) return t('Not enough tBNB for gas. Get free tBNB from a faucet.');
     return e.shortMessage;
   }
   return e instanceof Error ? e.message : String(e);
@@ -165,19 +165,24 @@ function errMsg(e: unknown): string {
 function explain(name: string, args?: readonly unknown[]): string {
   switch (name) {
     case 'BatchNotReady':
-      return `This batch can't close yet. It needs ${S.minOrders} orders and at least ${S.dep?.batchSeconds ?? 60} seconds open.`;
+      return t("This batch can't close yet. It needs {n} orders and at least {s} seconds open.", {
+        n: S.minOrders,
+        s: S.dep?.batchSeconds ?? 60,
+      });
     case 'FaucetCooldown':
-      return `Faucet already used. Try again after ${new Date(Number(args?.[0] ?? 0) * 1000).toLocaleTimeString()}.`;
+      return t('Faucet already used. Try again after {time}.', {
+        time: new Date(Number(args?.[0] ?? 0) * 1000).toLocaleTimeString(),
+      });
     case 'TooManyGhosts':
-      return 'Ghost order slots are full (2 per address, 10 in total). Cancel one first.';
+      return t('Ghost order slots are full (2 per address, 10 in total). Cancel one first.');
     case 'NotOperator':
-      return 'Enable trading first, so the pool can take your sealed order.';
+      return t('Enable trading first, so the pool can take your sealed order.');
     case 'WrongBatchState':
-      return 'That batch is not in the right state for this action. Refreshing.';
+      return t('That batch is not in the right state for this action. Refreshing.');
     case 'AlreadyDone':
-      return 'Already done.';
+      return t('Already done.');
     case 'BatchFull':
-      return 'This batch is full. Wait for it to close.';
+      return t('This batch is full. Wait for it to close.');
     default:
       return name;
   }
@@ -186,7 +191,13 @@ function explain(name: string, args?: readonly unknown[]): string {
 function encryptingMsg(what: string): string {
   const first = !encryptedOnce;
   encryptedOnce = true;
-  return `<b>Encrypting ${what} in this browser…</b><br>Building a zero-knowledge proof takes about ${first ? '20' : '15'} seconds${first ? ' the first time, while the encryption key downloads' : ''}. Keep this tab open.`;
+  return `${t('<b>Encrypting {what} in this browser…</b>', { what })}<br>${
+    first
+      ? t(
+          'Building a zero-knowledge proof takes about 20 seconds the first time, while the encryption key downloads. Keep this tab open.',
+        )
+      : t('Building a zero-knowledge proof takes about 15 seconds. Keep this tab open.')
+  }`;
 }
 let encryptedOnce = false;
 
@@ -338,9 +349,9 @@ async function refreshMine() {
 // ================================================================ wallet actions
 
 async function connect() {
-  const provider = injectedProvider();
+  const provider = await findProvider();
   if (!provider) {
-    toast('No wallet found. Install MetaMask or open this page in a wallet app’s browser.', 'err', 9000);
+    noWallet();
     return;
   }
   try {
@@ -359,22 +370,40 @@ async function connect() {
   }
 }
 
+/** No injected wallet: explain how to open the site inside a wallet app, with a one-tap copy. */
+function noWallet() {
+  const el = toast(
+    `<b>${t('No wallet found in this browser.')}</b><br>${t(
+      'On a phone, copy this link and open it in the browser inside Binance Wallet, MetaMask or OKX Wallet. On a computer, install a wallet extension.',
+    )}<br><button class="btn sm" data-copylink style="margin-top:8px">${t('Copy link')}</button>`,
+    'err',
+    20000,
+  );
+  el.querySelector('[data-copylink]')?.addEventListener('click', () => {
+    const url = location.href;
+    navigator.clipboard.writeText(url).then(
+      () => toast(t('Link copied. Paste it into your wallet app’s browser.')),
+      () => toast(esc(url), '', 20000),
+    );
+  });
+}
+
 /** Sends a transaction, shows progress, waits for it to be mined, then refreshes. */
 async function send(label: string, fn: () => Promise<Hex>): Promise<boolean> {
-  const t = toast(`<b>${esc(label)}</b><br>Confirm in your wallet…`, '', 0);
+  const tt = toast(`<b>${esc(label)}</b><br>${t('Confirm in your wallet…')}`, '', 0);
   try {
     const hash = await fn();
-    t.querySelector('div')!.innerHTML =
-      `<b>${esc(label)}</b><br>Waiting for the block… ${EXPLORER ? `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">view</a>` : ''}`;
+    tt.querySelector('div')!.innerHTML =
+      `<b>${esc(label)}</b><br>${t('Waiting for the block…')} ${EXPLORER ? `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">${t('view')}</a>` : ''}`;
     const r = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
-    t.remove();
+    tt.remove();
     if (r.status !== 'success') {
-      toast(`${esc(label)} failed on-chain.`, 'err');
+      toast(t('{label} failed on-chain.', { label: esc(label) }), 'err');
       return false;
     }
     return true;
   } catch (e) {
-    t.remove();
+    tt.remove();
     toast(esc(errMsg(e)), 'err', 9000);
     return false;
   } finally {
@@ -407,24 +436,24 @@ async function busy(tag: string, fn: () => Promise<unknown>) {
 
 const faucet = () =>
   busy('faucet', async () => {
-    if ((await send('Claim 10 gBNB', () => write('faucet', tok(0), GhostTokenAbi, []))) === false) return;
-    await send('Claim 6,000 gUSD', () => write('faucet', tok(1), GhostTokenAbi, []));
+    if ((await send(t('Claim 10 gBNB'), () => write('faucet', tok(0), GhostTokenAbi, []))) === false) return;
+    await send(t('Claim 6,000 gUSD'), () => write('faucet', tok(1), GhostTokenAbi, []));
   });
 
 const enable = () =>
   busy('enable', async () => {
     const until = Math.floor(Date.now() / 1000) + 30 * 86400;
-    for (const t of [0, 1] as const) {
+    for (const k of [0, 1] as const) {
       const ok = await publicClient.readContract({
-        address: tok(t),
+        address: tok(k),
         abi: GhostTokenAbi,
         functionName: 'isOperator',
         args: [S.account!, pool()],
       });
       if (ok) continue;
       if (
-        !(await send(`Allow the pool to move your ${sym(t)} (30 days)`, () =>
-          write('setOperator', tok(t), GhostTokenAbi, [pool(), until]),
+        !(await send(t('Allow the pool to move your {sym} (30 days)', { sym: sym(k) }), () =>
+          write('setOperator', tok(k), GhostTokenAbi, [pool(), until]),
         ))
       )
         return;
@@ -443,8 +472,8 @@ function parsedAmount(): bigint | undefined {
 const placeOrder = () =>
   busy('order', async () => {
     const amt = parsedAmount();
-    if (!amt) return toast('Enter an amount.', 'err');
-    const t = toast(encryptingMsg('your order'), '', 0);
+    if (!amt) return toast(t('Enter an amount.'), 'err');
+    const tt = toast(encryptingMsg(t('your order')), '', 0);
     let enc;
     try {
       const fhe = await getFhevm(S.dep!);
@@ -457,31 +486,31 @@ const placeOrder = () =>
         userAddress: S.account!,
       });
     } catch (e) {
-      t.remove();
-      return toast(`Encryption failed: ${esc(errMsg(e))}`, 'err', 10000);
+      tt.remove();
+      return toast(t('Encryption failed: {e}', { e: esc(errMsg(e)) }), 'err', 10000);
     }
-    t.remove();
-    const ok = await send(`Place sealed order`, () =>
+    tt.remove();
+    const ok = await send(t('Place sealed order'), () =>
       write('placeOrder', pool(), GhostPoolAbi, [enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof]),
     );
     if (ok) {
       S.amount = '';
-      toast('Order sealed. Only you can see what it is. It settles when the batch closes.');
+      toast(t('Order sealed. Only you can see what it is. It settles when the batch closes.'));
     }
   });
 
 const placeGhost = () =>
   busy('ghost', async () => {
     const amt = parsedAmount();
-    if (!amt) return toast('Enter an amount.', 'err');
+    if (!amt) return toast(t('Enter an amount.'), 'err');
     let trig: bigint;
     try {
       trig = parseUnits(S.trigger.trim() || '0', DEC);
     } catch {
       trig = 0n;
     }
-    if (trig <= 0n) return toast('Enter a trigger price.', 'err');
-    const t = toast(encryptingMsg('amount, trigger price and direction'), '', 0);
+    if (trig <= 0n) return toast(t('Enter a trigger price.'), 'err');
+    const tt = toast(encryptingMsg(t('amount, trigger price and direction')), '', 0);
     let enc;
     try {
       const fhe = await getFhevm(S.dep!);
@@ -496,12 +525,12 @@ const placeGhost = () =>
         userAddress: S.account!,
       });
     } catch (e) {
-      t.remove();
-      return toast(`Encryption failed: ${esc(errMsg(e))}`, 'err', 10000);
+      tt.remove();
+      return toast(t('Encryption failed: {e}', { e: esc(errMsg(e)) }), 'err', 10000);
     }
-    t.remove();
+    tt.remove();
     const expires = BigInt(S.chainTime || Math.floor(Date.now() / 1000)) + BigInt(S.days * 86400);
-    const ok = await send('Place ghost order', () =>
+    const ok = await send(t('Place ghost order'), () =>
       write('placeGhost', pool(), GhostPoolAbi, [
         enc.encryptedValues[0],
         enc.encryptedValues[1],
@@ -514,25 +543,29 @@ const placeGhost = () =>
     if (ok) {
       S.amount = '';
       S.trigger = '';
-      toast('Ghost order placed. Its trigger price is encrypted. It is checked at every batch close.');
+      toast(t('Ghost order placed. Its trigger price is encrypted. It is checked at every batch close.'));
     }
   });
 
 async function settle(id: bigint) {
   const b = await readBatch(id);
   if (b.state !== 1) return true;
-  const t = toast(`Decrypting batch #${id} totals through the Zama network…`, '', 0);
+  const tt = toast(t('Decrypting batch #{id} totals through the Zama network…', { id }), '', 0);
   let res;
   try {
     const fhe = await getFhevm(S.dep!);
     res = await fhe.decryptPublicValuesWithSignatures({ encryptedValues: [b.in0, b.in1] });
   } catch (e) {
-    t.remove();
-    toast(`Couldn't get the decryption yet: ${esc(errMsg(e))}. Try "Settle" again in a moment.`, 'err', 10000);
+    tt.remove();
+    toast(
+      t("Couldn't get the decryption yet: {e}. Press Settle again in a moment.", { e: esc(errMsg(e)) }),
+      'err',
+      10000,
+    );
     return false;
   }
-  t.remove();
-  return send(`Settle batch #${id}`, () =>
+  tt.remove();
+  return send(t('Settle batch #{id}', { id }), () =>
     write('settleBatch', pool(), GhostPoolAbi, [
       id,
       res.checkSignaturesArgs.abiEncodedCleartexts,
@@ -544,7 +577,7 @@ async function settle(id: bigint) {
 const closeAndSettle = () =>
   busy('close', async () => {
     const id = S.currentBatch;
-    const ok = await send(`Close batch #${id}`, () => write('closeBatch', pool(), GhostPoolAbi, []));
+    const ok = await send(t('Close batch #{id}', { id }), () => write('closeBatch', pool(), GhostPoolAbi, []));
     if (ok) await settle(id);
   });
 
@@ -552,15 +585,15 @@ const settleOnly = (id: bigint) => busy(`settle${id}`, () => settle(id));
 
 const claim = (ids: bigint[]) =>
   busy('claim', () =>
-    send(ids.length > 1 ? `Claim ${ids.length} payouts` : 'Claim payout', () =>
+    send(ids.length > 1 ? t('Claim {n} payouts', { n: ids.length }) : t('Claim payout'), () =>
       write('claimMany', pool(), GhostPoolAbi, [ids]),
     ),
   );
 
 const cancelOrder = (id: bigint) =>
-  busy(`c${id}`, () => send('Cancel order', () => write('cancelOrder', pool(), GhostPoolAbi, [id])));
+  busy(`c${id}`, () => send(t('Cancel order'), () => write('cancelOrder', pool(), GhostPoolAbi, [id])));
 const cancelGhost = (id: bigint) =>
-  busy(`g${id}`, () => send('Cancel ghost order', () => write('cancelGhost', pool(), GhostPoolAbi, [id])));
+  busy(`g${id}`, () => send(t('Cancel ghost order'), () => write('cancelGhost', pool(), GhostPoolAbi, [id])));
 
 // ================================================================ private view (user decryption)
 
@@ -592,7 +625,7 @@ async function unlock(): Promise<boolean> {
   const keyPair = await fhe.generateTransportKeyPair();
   const start = Math.floor(Date.now() / 1000) - 60;
   const duration = 7 * 86400;
-  toast('Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.');
+  toast(t('Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.'));
   const signed = await fhe.signDecryptionPermit({
     contractAddresses: [pool(), tok(0), tok(1)],
     startTimestamp: start,
@@ -639,7 +672,7 @@ async function reveal(groups: { contract: Address; handles: Hex[] }[]) {
       }
       for (const h of [S.bal0, S.bal1]) if (isZero(h)) S.revealed.set(h, 0n);
     } catch (e) {
-      toast(`Couldn't decrypt: ${esc(errMsg(e))}`, 'err', 9000);
+      toast(t("Couldn't decrypt: {e}", { e: esc(errMsg(e)) }), 'err', 9000);
     }
   });
 }
@@ -677,26 +710,28 @@ function orderLabel(o: Order): string {
   if (a0 === undefined || a1 === undefined) return `${sealed(o.amount0, 110)}`;
   if (a0 === 0n && a1 === 0n)
     return o.ghostId
-      ? '<span class="muted">Not triggered (0)</span>'
-      : '<span class="muted">0 (balance too low)</span>';
+      ? `<span class="muted">${t('Not triggered (0)')}</span>`
+      : `<span class="muted">${t('0 (balance too low)')}</span>`;
   const parts = [];
-  if (a0) parts.push(`Sell ${fmt(a0)} gBNB`);
-  if (a1) parts.push(`Sell ${fmt(a1)} gUSD`);
+  if (a0) parts.push(t('Sell {amt} {sym}', { amt: fmt(a0), sym: 'gBNB' }));
+  if (a1) parts.push(t('Sell {amt} {sym}', { amt: fmt(a1), sym: 'gUSD' }));
   return `<span class="revealed">${parts.join(' + ')}</span>`;
 }
 
-function batchStatus(o: Order): { label: string; cls: string } {
-  if (o.cancelled) return { label: 'Cancelled', cls: 'ink' };
-  if (o.claimed) return { label: 'Claimed', cls: 'ok' };
-  if (o.batchId === S.currentBatch) return { label: 'Sealed · waiting', cls: '' };
+type StatusKey = 'Cancelled' | 'Claimed' | 'Sealed · waiting' | 'Settling' | 'Ready to claim';
+function batchStatus(o: Order): { key: StatusKey; label: string; cls: string } {
+  const st = (key: StatusKey, cls: string) => ({ key, label: t(key), cls });
+  if (o.cancelled) return st('Cancelled', 'ink');
+  if (o.claimed) return st('Claimed', 'ok');
+  if (o.batchId === S.currentBatch) return st('Sealed · waiting', '');
   const pending = S.pending.some((p) => p.id === o.batchId);
-  if (pending) return { label: 'Settling', cls: '' };
-  return { label: 'Ready to claim', cls: 'ok' };
+  if (pending) return st('Settling', '');
+  return st('Ready to claim', 'ok');
 }
 
 function render() {
   if (S.error) {
-    app.innerHTML = `<div class="wrap">${header()}<div class="card" style="margin-top:32px"><h2>Not available</h2><p>${esc(S.error)}</p></div></div>`;
+    app.innerHTML = `<div class="wrap">${header()}<div class="card" style="margin-top:32px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div></div>`;
     return;
   }
   const focusId = document.activeElement?.id;
@@ -720,24 +755,25 @@ function render() {
 function header() {
   const acct = S.account
     ? `<span class="pill mono" title="${S.account}">${short(S.account)}</span>`
-    : `<button class="btn sm" data-act="connect">Connect wallet</button>`;
+    : `<button class="btn sm" data-act="connect">${t('Connect wallet')}</button>`;
   return `<header class="top">
     <a class="logo" href="./"><img src="./logo.svg" alt="" width="30" height="30" />GHOST SWAP</a>
     <span class="spacer"></span>
-    <span class="pill net"><span class="dot"></span>${IS_LOCAL ? 'Local node' : 'BSC Testnet'}</span>
+    <span class="pill net"><span class="dot"></span>${IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
+    <button class="btn ghost sm lang" data-act="lang" aria-label="${t('Switch language')}" lang="${lang === 'zh' ? 'en' : 'zh-CN'}">${lang === 'zh' ? 'EN' : '中文'}</button>
     ${acct}
   </header>`;
 }
 
 function hero() {
   return `<section class="hero">
-    <h1>Trade where bots <span class="redact">can't</span> see.</h1>
+    <h1>${t('Trade where bots <span class="redact">can\'t</span> see.')}</h1>
     <div>
-      <p>Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.</p>
+      <p>${t('Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.')}</p>
       <div class="facts">
-        <span>Amounts and direction encrypted with Zama FHE</span>
-        <span>Opposite orders match at spot price, with no fee</span>
-        <span>Stop-loss and take-profit prices stay hidden</span>
+        <span>${t('Amounts and direction encrypted with Zama FHE')}</span>
+        <span>${t('Opposite orders match at spot price, with no fee')}</span>
+        <span>${t('Stop-loss and take-profit prices stay hidden')}</span>
       </div>
     </div>
   </section>`;
@@ -753,52 +789,52 @@ function tradeCard() {
   let action: string;
   const noGas = connected && !IS_LOCAL && S.loaded && S.gas === 0n;
   const noTokens = connected && S.loaded && isZero(S.bal0) && isZero(S.bal1);
-  if (!connected) action = `<button class="btn big" data-act="connect">Connect wallet</button>`;
+  if (!connected) action = `<button class="btn big" data-act="connect">${t('Connect wallet')}</button>`;
   else if (noGas)
-    action = `<div class="step-title">Step 1: get free tBNB for gas</div>
-      <p class="hint" style="margin-top:4px">Every action costs a tiny amount of test BNB (no real value). Copy your address, paste it into either faucet, then come back. This page updates by itself.</p>
-      <button class="btn ghost sm" data-act="copyaddr" style="margin-top:10px;max-width:100%"><span class="mono" style="overflow:hidden;text-overflow:ellipsis">${S.account!}</span> Copy</button>
+    action = `<div class="step-title">${t('Step 1: get free tBNB for gas')}</div>
+      <p class="hint" style="margin-top:4px">${t('Every action costs a tiny amount of test BNB (no real value). Copy your address, paste it into either faucet, then come back. This page updates by itself.')}</p>
+      <button class="btn ghost sm" data-act="copyaddr" style="margin-top:10px;max-width:100%"><span class="mono" style="overflow:hidden;text-overflow:ellipsis">${S.account!}</span> ${t('Copy')}</button>
       ${gasOptions()}`;
   else if (noTokens)
-    action = `<button class="btn big" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}Step 2: get free 10 gBNB + 6,000 gUSD</button>
-      <p class="hint">Test tokens from this site’s faucet. You can claim again every hour.</p>`;
+    action = `<button class="btn big" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Step 2: get free 10 gBNB + 6,000 gUSD')}</button>
+      <p class="hint">${t('Test tokens from this site’s faucet. You can claim again every hour.')}</p>`;
   else if (!S.operatorOk)
-    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}Step 3: enable trading</button>
-      <p class="hint">One-time: lets the pool take the amount you encrypt. It can never see that amount.</p>`;
+    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}${t('Step 3: enable trading')}</button>
+      <p class="hint">${t('One-time: lets the pool take the amount you encrypt. It can never see that amount.')}</p>`;
   else if (isGhost)
-    action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}Encrypt &amp; place ghost order</button>`;
+    action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}${t('Encrypt &amp; place ghost order')}</button>`;
   else
-    action = `<button class="btn big" data-act="order" ${S.busy ? 'disabled' : ''}>${S.busy === 'order' ? '<span class="spin"></span>' : ''}Encrypt &amp; place order</button>`;
+    action = `<button class="btn big" data-act="order" ${S.busy ? 'disabled' : ''}>${S.busy === 'order' ? '<span class="spin"></span>' : ''}${t('Encrypt &amp; place order')}</button>`;
 
   const ghostFields = isGhost
     ? `<div class="field" style="margin-top:8px">
-        <label for="trigger"><span>Trigger price (gUSD per gBNB)</span><span>spot ${price(S.spot)}</span></label>
+        <label for="trigger"><span>${t('Trigger price (gUSD per gBNB)')}</span><span>${t('spot {p}', { p: price(S.spot) })}</span></label>
         <div class="row"><input id="trigger" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(S.trigger)}" /></div>
         <div class="seg" style="margin-top:8px">
-          <button data-above="0" aria-pressed="${!S.above}">Fire when price ≤ trigger</button>
-          <button data-above="1" aria-pressed="${S.above}">Fire when price ≥ trigger</button>
+          <button data-above="0" aria-pressed="${!S.above}">${t('Fire when price ≤ trigger')}</button>
+          <button data-above="1" aria-pressed="${S.above}">${t('Fire when price ≥ trigger')}</button>
         </div>
       </div>
       <div class="field" style="margin-top:8px">
-        <label><span>Expires after</span></label>
-        <div class="seg">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d} day${d > 1 ? 's' : ''}</button>`).join('')}</div>
+        <label><span>${t('Expires after')}</span></label>
+        <div class="seg">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d > 1 ? t('{d} days', { d }) : t('1 day')}</button>`).join('')}</div>
       </div>
-      <p class="hint"><b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: ${S.liveGhosts}/${S.maxGhosts}.</p>`
-    : `<p class="hint">Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).</p>`;
+      <p class="hint">${t('<b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: {used}/{max}.', { used: S.liveGhosts, max: S.maxGhosts })}</p>`
+    : `<p class="hint">${t('Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).')}</p>`;
 
-  return `<section class="card" aria-label="Trade">
+  return `<section class="card" aria-label="${t('Trade')}">
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="swap" aria-selected="${!isGhost}">Sealed swap</button>
-      <button role="tab" data-tab="ghost" aria-selected="${isGhost}">Ghost order</button>
+      <button role="tab" data-tab="swap" aria-selected="${!isGhost}">${t('Sealed swap')}</button>
+      <button role="tab" data-tab="ghost" aria-selected="${isGhost}">${t('Ghost order')}</button>
     </div>
     <div class="field">
-      <label for="amount"><span>${isGhost ? 'If triggered, sell' : 'You sell'}</span><span>${connected ? `balance ${sealed(from === 0 ? S.bal0 : S.bal1, 56)}` : ''}</span></label>
+      <label for="amount"><span>${isGhost ? t('If triggered, sell') : t('You sell')}</span><span>${connected ? t('balance {b}', { b: sealed(from === 0 ? S.bal0 : S.bal1, 56) }) : ''}</span></label>
       <div class="row"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(S.amount)}" />${tokenChip(from)}</div>
     </div>
-    <button class="flip" data-act="flip" aria-label="Switch direction">↓</button>
+    <button class="flip" data-act="flip" aria-label="${t('Switch direction')}">↓</button>
     <div class="field">
-      <label><span>You receive</span><span class="mono">${isGhost ? '' : estimate()}</span></label>
-      <div class="row"><input disabled value="${isGhost ? 'at trigger' : 'at batch price'}" style="font-size:16px;color:var(--ink-3)" />${tokenChip(to)}</div>
+      <label><span>${t('You receive')}</span><span class="mono">${isGhost ? '' : estimate()}</span></label>
+      <div class="row"><input disabled value="${isGhost ? t('at trigger') : t('at batch price')}" style="font-size:16px;color:var(--ink-3)" />${tokenChip(to)}</div>
     </div>
     ${ghostFields}
     ${action}
@@ -807,31 +843,37 @@ function tradeCard() {
 
 function walletCard() {
   if (!S.account) {
-    return `<section class="card"><h2>Get started</h2><ol class="steps">
-      <li><span><b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.</span></li>
-      <li><span><b>Get free test tokens</b>: tBNB for gas from the <a href="${TBNB_FAUCET}" target="_blank" rel="noopener">BNB Chain faucet</a> (needs a small mainnet BNB balance) or <a href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot</a> on Telegram (no requirements), then gBNB and gUSD with one click here.</span></li>
-      <li><span><b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.</span></li>
+    return `<section class="card"><h2>${t('Get started')}</h2><ol class="steps">
+      <li><span>${t('<b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.')}</span></li>
+      <li><span>${t(
+        '<b>Get free test tokens</b>: tBNB for gas from the {faucet} (needs a small mainnet BNB balance) or {bot} on Telegram (no requirements), then gBNB and gUSD with one click here.',
+        {
+          faucet: `<a href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('BNB Chain faucet')}</a>`,
+          bot: `<a href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot</a>`,
+        },
+      )}</span></li>
+      <li><span>${t('<b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.')}</span></li>
     </ol></section>`;
   }
   const lowGas = !IS_LOCAL && S.gas < 2_000_000_000_000_000n;
   return `<section class="card">
-    <h2>Your encrypted balances <span class="right"><button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? 'Refresh private view' : 'Reveal (only to you)'}</button></span></h2>
+    <h2>${t('Your encrypted balances')} <span class="right"><button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? t('Refresh private view') : t('Reveal (only to you)')}</button></span></h2>
     <div class="balances">
       <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 90)}</b></div>
       <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 90)}</b></div>
     </div>
-    <p class="hint">On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.</p>
+    <p class="hint">${t('On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>Get 10 gBNB + 6,000 gUSD</button>
-      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">tBNB faucet ↗</a><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">tBNB on Telegram ↗</a>` : ''}
+      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>${t('Get 10 gBNB + 6,000 gUSD')}</button>
+      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('tBNB faucet ↗')}</a><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('tBNB on Telegram ↗')}</a>` : ''}
     </div>
-    ${lowGas ? `<p class="hint" style="color:var(--warn)">You have ${Number(formatUnits(S.gas, 18)).toFixed(4)} tBNB. Get a little from the faucet to pay gas.</p>` : ''}
+    ${lowGas ? `<p class="hint" style="color:var(--warn)">${t('You have {n} tBNB. Get a little from the faucet to pay gas.', { n: Number(formatUnits(S.gas, 18)).toFixed(4) })}</p>` : ''}
   </section>`;
 }
 
 function batchCard() {
   const b = S.batch;
-  if (!b) return `<section class="card"><h2>Current batch</h2><p class="empty">Loading…</p></section>`;
+  if (!b) return `<section class="card"><h2>${t('Current batch')}</h2><p class="empty">${t('Loading…')}</p></section>`;
   const { secsLeft, ready } = batchCountdown();
   const n = b.marketOrders;
   const meter = Array.from(
@@ -842,33 +884,33 @@ function batchCard() {
   const mm = String(Math.floor(secsLeft / 60)).padStart(1, '0');
   const ss = String(secsLeft % 60).padStart(2, '0');
   const status = ready
-    ? `<span class="stamp ok">Ready to close</span>`
+    ? `<span class="stamp ok">${t('Ready to close')}</span>`
     : need
-      ? `<span class="stamp">Needs ${need} more order${need > 1 ? 's' : ''}</span>`
-      : `<span class="stamp">Closes in ${mm}:${ss}</span>`;
+      ? `<span class="stamp">${need > 1 ? t('Needs {n} more orders', { n: need }) : t('Needs 1 more order')}</span>`
+      : `<span class="stamp">${t('Closes in {t}', { t: `${mm}:${ss}` })}</span>`;
 
   const pending = S.pending
     .map(
       (
         p,
-      ) => `<div class="item" style="margin-top:10px"><div><div class="what">Batch #${p.id} is sealed</div><div class="sub">Its totals are being decrypted. Anyone can submit the result.</div></div>
-      <button class="btn sm" data-settle="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy === `settle${p.id}` ? '<span class="spin"></span>' : ''}Settle</button></div>`,
+      ) => `<div class="item" style="margin-top:10px"><div><div class="what">${t('Batch #{id} is sealed', { id: p.id })}</div><div class="sub">${t('Its totals are being decrypted. Anyone can submit the result.')}</div></div>
+      <button class="btn sm" data-settle="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy === `settle${p.id}` ? '<span class="spin"></span>' : ''}${t('Settle')}</button></div>`,
     )
     .join('');
 
   return `<section class="card" aria-live="polite">
-    <h2>Current batch <span class="right">${status}</span></h2>
-    <div class="batch-head"><span class="num">#${S.currentBatch}</span><span class="muted">${n} sealed order${n === 1 ? '' : 's'} · ${S.liveGhosts} ghost order${S.liveGhosts === 1 ? '' : 's'} watching</span></div>
+    <h2>${t('Current batch')} <span class="right">${status}</span></h2>
+    <div class="batch-head"><span class="num">#${S.currentBatch}</span><span class="muted">${n === 1 ? t('1 sealed order') : t('{n} sealed orders', { n })} · ${S.liveGhosts === 1 ? t('1 ghost order watching') : t('{n} ghost orders watching', { n: S.liveGhosts })}</span></div>
     <div class="meter" aria-hidden="true">${meter}</div>
     <div class="kv">
-      <div><small>Spot price</small><b>${price(S.spot)}</b></div>
-      <div><small>Pool gBNB</small><b>${fmt(S.reserve0, 2)}</b></div>
-      <div><small>Pool gUSD</small><b>${fmt(S.reserve1, 0)}</b></div>
+      <div><small>${t('Spot price')}</small><b>${price(S.spot)}</b></div>
+      <div><small>${t('Pool gBNB')}</small><b>${fmt(S.reserve0, 2)}</b></div>
+      <div><small>${t('Pool gUSD')}</small><b>${fmt(S.reserve1, 0)}</b></div>
     </div>
     ${
       S.account
-        ? `<button class="btn ${ready ? '' : 'ghost'}" style="width:100%;margin-top:14px" data-act="close" ${!ready || S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}Close &amp; settle batch #${S.currentBatch}</button>
-         <p class="hint">Anyone can close a batch once it has ${S.minOrders} orders and ${S.dep?.batchSeconds ?? 60}s have passed. Only the two batch totals are ever decrypted.</p>`
+        ? `<button class="btn ${ready ? '' : 'ghost'}" style="width:100%;margin-top:14px" data-act="close" ${!ready || S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}${t('Close &amp; settle batch #{id}', { id: S.currentBatch })}</button>
+         <p class="hint">${t('Anyone can close a batch once it has {n} orders and {s}s have passed. Only the two batch totals are ever decrypted.', { n: S.minOrders, s: S.dep?.batchSeconds ?? 60 })}</p>`
         : ''
     }
     ${pending}
@@ -879,11 +921,11 @@ function ledgerCard() {
   const rows = S.feed
     .map((o) => {
       const mine = same(o.trader, S.account);
-      const st = BATCH_STATE[o.batchId === S.currentBatch ? 0 : S.pending.some((p) => p.id === o.batchId) ? 1 : 2];
+      const st = t(BATCH_STATE[o.batchId === S.currentBatch ? 0 : S.pending.some((p) => p.id === o.batchId) ? 1 : 2]);
       return `<tr class="${mine ? 'mine' : ''}">
         <td class="num">#${o.id}</td>
-        <td class="num hide-sm">${short(o.trader)}${mine ? ' <span class="muted">(you)</span>' : ''}</td>
-        <td>${o.ghostId ? '<span class="muted">ghost check</span>' : 'order'}</td>
+        <td class="num hide-sm">${short(o.trader)}${mine ? ` <span class="muted">${t('(you)')}</span>` : ''}</td>
+        <td>${o.ghostId ? `<span class="muted">${t('ghost check')}</span>` : t('order')}</td>
         <td>${sealed(o.amount0, 64)}</td>
         <td>${sealed(o.amount1, 64)}</td>
         <td class="num muted hide-sm">#${o.batchId} ${st}</td>
@@ -893,22 +935,22 @@ function ledgerCard() {
   const latest = S.recent[0];
   const settled = latest
     ? `<div class="split" style="margin-top:14px">
-        <div><h3>Batch #${latest.id} · public result</h3>
-          <div class="line"><span class="muted">gBNB sold in</span><span class="mono">${fmt(latest.batch.total0)}</span></div>
-          <div class="line"><span class="muted">gUSD sold in</span><span class="mono">${fmt(latest.batch.total1)}</span></div>
-          <div class="line"><span class="muted">Price after</span><span class="mono">${price(latest.batch.priceAfter)}</span></div></div>
-        <div><h3>Still secret</h3>
-          <div class="line"><span class="muted">Who sold what</span>${sealed(undefined, 60)}</div>
-          <div class="line"><span class="muted">Each order's size</span>${sealed(undefined, 60)}</div>
-          <div class="line"><span class="muted">Ghost trigger prices</span>${sealed(undefined, 60)}</div></div>
+        <div><h3>${t('Batch #{id} · public result', { id: latest.id })}</h3>
+          <div class="line"><span class="muted">${t('gBNB sold in')}</span><span class="mono">${fmt(latest.batch.total0)}</span></div>
+          <div class="line"><span class="muted">${t('gUSD sold in')}</span><span class="mono">${fmt(latest.batch.total1)}</span></div>
+          <div class="line"><span class="muted">${t('Price after')}</span><span class="mono">${price(latest.batch.priceAfter)}</span></div></div>
+        <div><h3>${t('Still secret')}</h3>
+          <div class="line"><span class="muted">${t('Who sold what')}</span>${sealed(undefined, 60)}</div>
+          <div class="line"><span class="muted">${t("Each order's size")}</span>${sealed(undefined, 60)}</div>
+          <div class="line"><span class="muted">${t('Ghost trigger prices')}</span>${sealed(undefined, 60)}</div></div>
       </div>`
     : '';
   return `<section class="card">
-    <h2>What the chain sees <span class="right muted">latest orders</span></h2>
+    <h2>${t('What the chain sees')} <span class="right muted">${t('latest orders')}</span></h2>
     ${
       rows
-        ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>Order</th><th class="hide-sm">Trader</th><th>Type</th><th>gBNB in</th><th>gUSD in</th><th class="hide-sm">Batch</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : `<p class="empty">No orders yet. Be the first: everyone will see a black bar.</p>`
+        ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>${t('Order')}</th><th class="hide-sm">${t('Trader')}</th><th>${t('Type')}</th><th>${t('gBNB in')}</th><th>${t('gUSD in')}</th><th class="hide-sm">${t('Batch')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="empty">${t('No orders yet. Be the first: everyone will see a black bar.')}</p>`
     }
     ${settled}
   </section>`;
@@ -916,7 +958,7 @@ function ledgerCard() {
 
 function myCard() {
   if (!S.account) return '';
-  const claimable = S.myOrders.filter((o) => batchStatus(o).label === 'Ready to claim');
+  const claimable = S.myOrders.filter((o) => batchStatus(o).key === 'Ready to claim');
   // A ghost's check is worth claiming only if it fired. Once revealed, skip the zero ones.
   const worthClaiming = claimable.filter(
     (o) => !(S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n),
@@ -934,13 +976,13 @@ function myCard() {
       const st = batchStatus(o);
       const noFill = !!o.ghostId && S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n;
       const btn = noFill
-        ? `<span class="stamp ink">No fill</span>`
-        : st.label === 'Sealed · waiting' && !o.ghostId
-          ? `<button class="btn ghost sm" data-cancel="${o.id}" ${S.busy ? 'disabled' : ''}>Cancel</button>`
-          : st.label === 'Ready to claim'
-            ? `<button class="btn sm" data-claim="${o.id}" ${S.busy ? 'disabled' : ''}>Claim</button>`
+        ? `<span class="stamp ink">${t('No fill')}</span>`
+        : st.key === 'Sealed · waiting' && !o.ghostId
+          ? `<button class="btn ghost sm" data-cancel="${o.id}" ${S.busy ? 'disabled' : ''}>${t('Cancel')}</button>`
+          : st.key === 'Ready to claim'
+            ? `<button class="btn sm" data-claim="${o.id}" ${S.busy ? 'disabled' : ''}>${t('Claim')}</button>`
             : `<span class="stamp ${st.cls}">${st.label}</span>`;
-      return `<div class="item"><div><div class="what">${orderLabel(o)}</div><div class="sub">Order #${o.id} · batch #${o.batchId}${o.ghostId ? ` · from ghost #${o.ghostId}` : ''} · ${st.label}</div></div>${btn}</div>`;
+      return `<div class="item"><div><div class="what">${orderLabel(o)}</div><div class="sub">${t('Order #{id} · batch #{b}', { id: o.id, b: o.batchId })}${o.ghostId ? t(' · from ghost #{g}', { g: o.ghostId }) : ''} · ${st.label}</div></div>${btn}</div>`;
     })
     .join('');
   const ghosts = S.myGhosts
@@ -954,35 +996,35 @@ function myCard() {
         r0 === undefined || r1 === undefined
           ? sealed(g.remaining0, 70)
           : r0 === 0n && r1 === 0n
-            ? '<span class="muted">fired (nothing left)</span>'
-            : `<span class="revealed">${r0 ? `${fmt(r0)} gBNB` : `${fmt(r1)} gUSD`} waiting</span>`;
+            ? `<span class="muted">${t('fired (nothing left)')}</span>`
+            : `<span class="revealed">${t('{amt} waiting', { amt: r0 ? `${fmt(r0)} gBNB` : `${fmt(r1)} gUSD` })}</span>`;
       const expired = Number(g.expiresAt) < Math.max(S.now, S.chainTime);
-      return `<div class="item"><div><div class="what">Ghost #${g.id}: fire when price ${dir} ${trig}</div><div class="sub">${left} · ${expired ? 'expired' : `expires ${new Date(Number(g.expiresAt) * 1000).toLocaleString()}`}</div></div>
-        <button class="btn ghost sm" data-cancelghost="${g.id}" ${S.busy ? 'disabled' : ''}>${expired ? 'Withdraw' : 'Cancel'}</button></div>`;
+      return `<div class="item"><div><div class="what">${t('Ghost #{id}: fire when price {dir} {trig}', { id: g.id, dir, trig })}</div><div class="sub">${left} · ${expired ? t('expired') : t('expires {date}', { date: new Date(Number(g.expiresAt) * 1000).toLocaleString() })}</div></div>
+        <button class="btn ghost sm" data-cancelghost="${g.id}" ${S.busy ? 'disabled' : ''}>${expired ? t('Withdraw') : t('Cancel')}</button></div>`;
     })
     .join('');
   return `<section class="card">
-    <h2>Your orders <span class="right">${
+    <h2>${t('Your orders')} <span class="right">${
       worthClaiming.length > 1
-        ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>Claim all (${worthClaiming.length})</button>`
+        ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>${t('Claim all ({n})', { n: worthClaiming.length })}</button>`
         : ''
     }</span></h2>
     ${ghosts ? `<div class="list" style="margin-bottom:10px">${ghosts}</div>` : ''}
-    <div class="list">${orders || '<p class="empty">No orders yet.</p>'}</div>
-    ${S.myOrders.length || S.myGhosts.length ? `<p class="hint">Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.</p>` : ''}
+    <div class="list">${orders || `<p class="empty">${t('No orders yet.')}</p>`}</div>
+    ${S.myOrders.length || S.myGhosts.length ? `<p class="hint">${t('Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.')}</p>` : ''}
   </section>`;
 }
 
 function howCard() {
   return `<section class="card">
-    <h2>How it stays private</h2>
+    <h2>${t('How it stays private')}</h2>
     <ol class="steps">
-      <li><span><b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.</span></li>
-      <li><span><b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.</span></li>
-      <li><span><b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.</span></li>
-      <li><span><b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.</span></li>
+      <li><span>${t("<b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.")}</span></li>
+      <li><span>${t("<b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.")}</span></li>
+      <li><span>${t('<b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.')}</span></li>
+      <li><span>${t("<b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.")}</span></li>
     </ol>
-    <p class="hint"><b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs ${S.minOrders} orders, and why more traders means more privacy.</p>
+    <p class="hint">${t("<b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs {n} orders, and why more traders means more privacy.", { n: S.minOrders })}</p>
   </section>`;
 }
 
@@ -994,9 +1036,9 @@ function footer() {
         ? `<span class="mono">${short(a)}</span>`
         : '';
   return `<footer>
-    <span>Pool ${link(S.dep?.pool)}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>
-    <span>Test tokens only. No real value.</span>
-    <a href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">Source</a>
+    <span>${t('Pool {a}', { a: link(S.dep?.pool) })}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>
+    <span>${t('Test tokens only. No real value.')}</span>
+    <a href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${t('Source')}</a>
   </footer>`;
 }
 
@@ -1013,10 +1055,13 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
-      else if (a === 'copyaddr' && S.account)
+      else if (a === 'lang') {
+        setLang(lang === 'zh' ? 'en' : 'zh');
+        render();
+      } else if (a === 'copyaddr' && S.account)
         navigator.clipboard.writeText(S.account).then(
-          () => toast('Address copied. Paste it into the faucet.'),
-          () => toast(`Copy this address: ${S.account!}`, '', 15000),
+          () => toast(t('Address copied. Paste it into the faucet.')),
+          () => toast(t('Copy this address: {a}', { a: S.account! }), '', 15000),
         );
       else if (a === 'flip') {
         S.sellToken = S.sellToken === 0 ? 1 : 0;
@@ -1083,10 +1128,10 @@ async function boot() {
   try {
     await refresh();
   } catch (e) {
-    toast(`Couldn't reach BSC Testnet: ${esc(errMsg(e))}. Retrying…`, 'err');
+    toast(t("Couldn't reach BSC Testnet: {e}. Retrying…", { e: esc(errMsg(e)) }), 'err');
   }
   // Reconnect silently if the wallet already trusts this site.
-  const provider = injectedProvider();
+  const provider = await findProvider(1500);
   if (provider) {
     try {
       const accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
@@ -1103,8 +1148,10 @@ async function boot() {
       const { secsLeft, ready } = batchCountdown();
       const need = Math.max(0, S.minOrders - (S.batch?.marketOrders ?? 0));
       if (!need && !ready && secsLeft > 0)
-        el.textContent = `Closes in ${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, '0')}`;
-      else if (ready && el.textContent !== 'Ready to close') render();
+        el.textContent = t('Closes in {t}', {
+          t: `${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, '0')}`,
+        });
+      else if (ready && el.textContent !== t('Ready to close')) render();
     }
   }, 1000);
   setInterval(

@@ -12,7 +12,12 @@ stop-loss to hunt.
 - **Private payouts**: each trader's share is computed under encryption and paid as an encrypted balance that only the
   trader can read.
 
-Runs on **BSC Testnet** with test tokens (gBNB, gUSD) from a built-in faucet.
+**Live demo: https://ghostswap-beta.vercel.app** on **BSC Testnet**, with test tokens (gBNB, gUSD) from a built-in faucet.
+
+- **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
+  The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
+- **English and 中文**: switch in the header. Chinese is picked automatically for Chinese-language browsers, and
+  `npm run i18n:check` (run in CI) fails if any string is missing a translation.
 
 ## Why this needs FHE
 

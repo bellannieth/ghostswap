@@ -712,3 +712,16 @@ footer {
   color: var(--ink-3);
   margin-top: 2px;
 }
+
+/* Chinese: the Latin display fonts have no CJK glyphs, so name good system CJK fonts explicitly. */
+:root:lang(zh-CN) {
+  --sans: 'Inter Tight', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --serif: 'Instrument Serif', 'Songti SC', 'Noto Serif SC', 'SimSun', serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', monospace;
+}
+:root:lang(zh-CN) .hero h1 {
+  letter-spacing: 0;
+}
+.btn.lang {
+  min-width: 52px;
+}

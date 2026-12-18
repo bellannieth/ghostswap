@@ -1,0 +1,272 @@
+// English is the source text and the lookup key. Chinese (Simplified) is a full translation.
+// `npm run i18n:check` fails if any t('…') string in the app has no Chinese entry.
+
+export type Lang = 'en' | 'zh';
+
+const STORE = 'ghostswap:lang';
+
+function detect(): Lang {
+  try {
+    const saved = localStorage.getItem(STORE);
+    if (saved === 'en' || saved === 'zh') return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return /^zh/i.test(navigator.language) ? 'zh' : 'en';
+}
+
+export let lang: Lang = detect();
+
+export function setLang(l: Lang) {
+  lang = l;
+  document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  try {
+    localStorage.setItem(STORE, l);
+  } catch {
+    /* storage unavailable */
+  }
+}
+setLang(lang);
+
+type Vars = Record<string, string | number | bigint>;
+
+/** Translates `s` and fills `{name}` placeholders from `vars`. */
+export function t(s: string, vars?: Vars): string {
+  let out = lang === 'zh' ? (ZH[s] ?? s) : s;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return out;
+}
+
+export const ZH: Record<string, string> = {
+  // faucets
+  '<b>Option 1</b> · BNB Chain faucet ↗': '<b>方式 1</b> · BNB Chain 官方水龙头 ↗',
+  'Official. Needs a small BNB balance on mainnet.': '官方渠道。需要主网持有少量 BNB。',
+  '<b>Option 2</b> · @faucet_trade_bot on Telegram ↗': '<b>方式 2</b> · Telegram 机器人 @faucet_trade_bot ↗',
+  'No requirements. Third-party: only ever give it your address.':
+    '无任何要求。第三方服务：只提供你的钱包地址，切勿提供其他信息。',
+
+  // errors
+  'You rejected the request in your wallet.': '你在钱包中拒绝了该请求。',
+  'Not enough tBNB for gas. Get free tBNB from a faucet.': 'tBNB 不足，无法支付 Gas。请先从水龙头领取免费 tBNB。',
+  "This batch can't close yet. It needs {n} orders and at least {s} seconds open.":
+    '该批次暂时无法关闭：需要至少 {n} 笔订单，且已开放至少 {s} 秒。',
+  'Faucet already used. Try again after {time}.': '水龙头已领取过，请在 {time} 之后再试。',
+  'Ghost order slots are full (2 per address, 10 in total). Cancel one first.':
+    '幽灵订单名额已满（每个地址 2 个，总共 10 个）。请先取消一个。',
+  'Enable trading first, so the pool can take your sealed order.': '请先开启交易，资金池才能接收你的密封订单。',
+  'That batch is not in the right state for this action. Refreshing.': '该批次当前状态不支持此操作，正在刷新。',
+  'Already done.': '已完成。',
+  'This batch is full. Wait for it to close.': '该批次已满，请等待其关闭。',
+  'Ghost Swap is not deployed on chain {id} yet.': 'Ghost Swap 尚未部署在链 {id} 上。',
+  'The wallet did not share an account.': '钱包未提供账户。',
+  'Your wallet could not switch to BNB Smart Chain Testnet. Switch the network to BSC Testnet (chain ID 97) in your wallet, then connect again.':
+    '你的钱包无法切换到 BNB Smart Chain 测试网。请在钱包中手动切换到 BSC 测试网（链 ID 97），然后重新连接。',
+
+  // encryption progress
+  'your order': '你的订单',
+  'amount, trigger price and direction': '数量、触发价格和方向',
+  '<b>Encrypting {what} in this browser…</b>': '<b>正在本浏览器中加密{what}…</b>',
+  'Building a zero-knowledge proof takes about 20 seconds the first time, while the encryption key downloads. Keep this tab open.':
+    '生成零知识证明首次约需 20 秒（需下载加密密钥），请保持此页面打开。',
+  'Building a zero-knowledge proof takes about 15 seconds. Keep this tab open.':
+    '生成零知识证明约需 15 秒，请保持此页面打开。',
+
+  // no wallet
+  'No wallet found in this browser.': '此浏览器中未检测到钱包。',
+  'On a phone, copy this link and open it in the browser inside Binance Wallet, MetaMask or OKX Wallet. On a computer, install a wallet extension.':
+    '手机用户：复制此链接，在币安钱包、MetaMask 或 OKX 钱包的内置浏览器中打开。电脑用户：请安装钱包浏览器插件。',
+  'Copy link': '复制链接',
+  'Link copied. Paste it into your wallet app’s browser.': '链接已复制，请粘贴到钱包应用的内置浏览器中。',
+
+  // transactions
+  'Confirm in your wallet…': '请在钱包中确认…',
+  'Waiting for the block…': '等待区块确认…',
+  view: '查看',
+  '{label} failed on-chain.': '{label}：链上执行失败。',
+  'Claim 10 gBNB': '领取 10 gBNB',
+  'Claim 6,000 gUSD': '领取 6,000 gUSD',
+  'Allow the pool to move your {sym} (30 days)': '授权资金池转移你的 {sym}（30 天）',
+  'Enter an amount.': '请输入数量。',
+  'Encryption failed: {e}': '加密失败：{e}',
+  'Place sealed order': '提交密封订单',
+  'Order sealed. Only you can see what it is. It settles when the batch closes.':
+    '订单已密封，只有你能看到内容。批次关闭时结算。',
+  'Enter a trigger price.': '请输入触发价格。',
+  'Place ghost order': '提交幽灵订单',
+  'Ghost order placed. Its trigger price is encrypted. It is checked at every batch close.':
+    '幽灵订单已提交。触发价格已加密，每次批次关闭时都会检查。',
+  'Decrypting batch #{id} totals through the Zama network…': '正在通过 Zama 网络解密批次 #{id} 的总量…',
+  "Couldn't get the decryption yet: {e}. Press Settle again in a moment.":
+    '暂时无法获取解密结果：{e}。请稍后再点「结算」。',
+  'Settle batch #{id}': '结算批次 #{id}',
+  'Close batch #{id}': '关闭批次 #{id}',
+  'Claim {n} payouts': '领取 {n} 笔收益',
+  'Claim payout': '领取收益',
+  'Cancel order': '取消订单',
+  'Cancel ghost order': '取消幽灵订单',
+  'Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.':
+    '请在钱包中签名。签名免费，让你在 7 天内查看自己的加密数据，其他人无法查看。',
+  "Couldn't decrypt: {e}": '解密失败：{e}',
+
+  // orders
+  'Not triggered (0)': '未触发 (0)',
+  '0 (balance too low)': '0（余额不足）',
+  'Sell {amt} {sym}': '卖出 {amt} {sym}',
+  Cancelled: '已取消',
+  Claimed: '已领取',
+  'Sealed · waiting': '已密封 · 等待中',
+  Settling: '结算中',
+  'Ready to claim': '可领取',
+  Open: '开放',
+  Closing: '关闭中',
+  Settled: '已结算',
+
+  // header + hero
+  'Not available': '暂不可用',
+  'Connect wallet': '连接钱包',
+  'Local node': '本地节点',
+  'BSC Testnet': 'BSC 测试网',
+  'Switch language': '切换语言',
+  'Trade where bots <span class="redact">can\'t</span> see.': '在机器人<span class="redact">看不见</span>的地方交易。',
+  'Your order is encrypted in your browser and settles in a sealed batch. Nobody sees which way you trade or how much, so nobody can sandwich you or hunt your stop.':
+    '你的订单在浏览器中加密，并在密封批次中结算。没人知道你是买是卖、交易多少，因此没人能夹击你，也没人能猎杀你的止损。',
+  'Amounts and direction encrypted with Zama FHE': '数量和方向均由 Zama FHE 加密',
+  'Opposite orders match at spot price, with no fee': '反向订单按现价撮合，零手续费',
+  'Stop-loss and take-profit prices stay hidden': '止损和止盈价格全程隐藏',
+
+  // trade card
+  Trade: '交易',
+  'Step 1: get free tBNB for gas': '第 1 步：领取免费 tBNB 作为 Gas',
+  'Every action costs a tiny amount of test BNB (no real value). Copy your address, paste it into either faucet, then come back. This page updates by itself.':
+    '每个操作都需要极少量测试 BNB（无实际价值）。复制你的地址，粘贴到任一水龙头，然后回到这里。页面会自动更新。',
+  Copy: '复制',
+  'Step 2: get free 10 gBNB + 6,000 gUSD': '第 2 步：免费领取 10 gBNB + 6,000 gUSD',
+  'Test tokens from this site’s faucet. You can claim again every hour.':
+    '本站水龙头发放的测试代币，每小时可领取一次。',
+  'Step 3: enable trading': '第 3 步：开启交易',
+  'One-time: lets the pool take the amount you encrypt. It can never see that amount.':
+    '只需一次：允许资金池扣取你加密的数量，资金池永远看不到这个数量。',
+  'Encrypt &amp; place ghost order': '加密并提交幽灵订单',
+  'Encrypt &amp; place order': '加密并提交订单',
+  'Trigger price (gUSD per gBNB)': '触发价格（gUSD / gBNB）',
+  'spot {p}': '现价 {p}',
+  'Fire when price ≤ trigger': '价格 ≤ 触发价时执行',
+  'Fire when price ≥ trigger': '价格 ≥ 触发价时执行',
+  'Expires after': '有效期',
+  '1 day': '1 天',
+  '{d} days': '{d} 天',
+  '<b>Your trigger price and direction are encrypted.</b> At every batch close, the contract compares them with the price without decrypting them. Slots: {used}/{max}.':
+    '<b>你的触发价格和方向均已加密。</b>每次批次关闭时，合约在不解密的情况下将其与价格比较。名额：{used}/{max}。',
+  'Final price is set when the batch settles. Opposite orders match at spot with no fee. Only the leftover trades against the pool (0.3% fee).':
+    '最终价格在批次结算时确定。反向订单按现价撮合，零手续费；只有剩余部分与资金池交易（0.3% 手续费）。',
+  'Sealed swap': '密封兑换',
+  'Ghost order': '幽灵订单',
+  'If triggered, sell': '触发后卖出',
+  'You sell': '你卖出',
+  'balance {b}': '余额 {b}',
+  'Switch direction': '切换方向',
+  'You receive': '你收到',
+  'at trigger': '按触发价',
+  'at batch price': '按批次价格',
+
+  // wallet card
+  'Get started': '开始使用',
+  '<b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.':
+    '<b>连接钱包</b>（MetaMask、币安钱包、OKX…），会自动切换到 BSC 测试网。',
+  'BNB Chain faucet': 'BNB Chain 官方水龙头',
+  '<b>Get free test tokens</b>: tBNB for gas from the {faucet} (needs a small mainnet BNB balance) or {bot} on Telegram (no requirements), then gBNB and gUSD with one click here.':
+    '<b>领取免费测试代币</b>：从 {faucet}（需主网持有少量 BNB）或 Telegram 上的 {bot}（无要求）领取 tBNB 作为 Gas，然后在本站一键领取 gBNB 和 gUSD。',
+  '<b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.':
+    '<b>提交密封订单。</b>查看公开账本：别人只看到黑条，只有你能看到自己的交易。',
+  'Your encrypted balances': '你的加密余额',
+  'Refresh private view': '刷新私密视图',
+  'Reveal (only to you)': '解密查看（仅自己可见）',
+  'On-chain, these are ciphertexts. Revealing asks your wallet for a free signature and decrypts in your browser.':
+    '链上存储的是密文。解密需要钱包免费签名一次，并在你的浏览器中完成。',
+  'Get 10 gBNB + 6,000 gUSD': '领取 10 gBNB + 6,000 gUSD',
+  'tBNB faucet ↗': 'tBNB 水龙头 ↗',
+  'tBNB on Telegram ↗': 'Telegram 领 tBNB ↗',
+  'You have {n} tBNB. Get a little from the faucet to pay gas.': '你有 {n} tBNB，请从水龙头领取一些用于支付 Gas。',
+
+  // batch card
+  'Current batch': '当前批次',
+  'Loading…': '加载中…',
+  'Ready to close': '可以关闭',
+  'Needs 1 more order': '还需 1 笔订单',
+  'Needs {n} more orders': '还需 {n} 笔订单',
+  'Closes in {t}': '{t} 后关闭',
+  'Batch #{id} is sealed': '批次 #{id} 已密封',
+  'Its totals are being decrypted. Anyone can submit the result.': '正在解密总量，任何人都可以提交结果。',
+  Settle: '结算',
+  '1 sealed order': '1 笔密封订单',
+  '{n} sealed orders': '{n} 笔密封订单',
+  '1 ghost order watching': '1 个幽灵订单监控中',
+  '{n} ghost orders watching': '{n} 个幽灵订单监控中',
+  'Spot price': '现价',
+  'Pool gBNB': '资金池 gBNB',
+  'Pool gUSD': '资金池 gUSD',
+  'Close &amp; settle batch #{id}': '关闭并结算批次 #{id}',
+  'Anyone can close a batch once it has {n} orders and {s}s have passed. Only the two batch totals are ever decrypted.':
+    '批次满 {n} 笔订单且已过 {s} 秒后，任何人都可以关闭它。只有两个批次总量会被解密。',
+
+  // ledger
+  '(you)': '（你）',
+  'ghost check': '幽灵检查',
+  order: '订单',
+  'Batch #{id} · public result': '批次 #{id} · 公开结果',
+  'gBNB sold in': '卖出的 gBNB 总量',
+  'gUSD sold in': '卖出的 gUSD 总量',
+  'Price after': '结算后价格',
+  'Still secret': '仍然保密',
+  'Who sold what': '谁卖了什么',
+  "Each order's size": '每笔订单的数量',
+  'Ghost trigger prices': '幽灵订单触发价',
+  'What the chain sees': '链上能看到什么',
+  'latest orders': '最新订单',
+  Order: '订单',
+  Trader: '交易者',
+  Type: '类型',
+  'gBNB in': 'gBNB 输入',
+  'gUSD in': 'gUSD 输入',
+  Batch: '批次',
+  'No orders yet. Be the first: everyone will see a black bar.': '还没有订单。来做第一个吧：所有人只会看到一条黑条。',
+
+  // your orders
+  'No fill': '未成交',
+  Cancel: '取消',
+  Claim: '领取',
+  'Order #{id} · batch #{b}': '订单 #{id} · 批次 #{b}',
+  ' · from ghost #{g}': ' · 来自幽灵订单 #{g}',
+  'fired (nothing left)': '已执行（无剩余）',
+  '{amt} waiting': '{amt} 待执行',
+  expired: '已过期',
+  'expires {date}': '到期 {date}',
+  'Ghost #{id}: fire when price {dir} {trig}': '幽灵订单 #{id}：价格 {dir} {trig} 时执行',
+  Withdraw: '取回',
+  'Claim all ({n})': '全部领取（{n}）',
+  'Your orders': '你的订单',
+  'No orders yet.': '还没有订单。',
+  'Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.':
+    '收益以加密余额形式到账。点击<b>解密查看</b>即可看到数量，其他人无法看到。',
+
+  // how it works
+  'How it stays private': '如何保护隐私',
+  "<b>Encrypted in your browser.</b> You submit two encrypted amounts, one per token, with one of them zero. The chain can't tell which way you trade.":
+    '<b>在浏览器中加密。</b>你提交两个加密数量，每种代币一个，其中一个为零。链上无法判断你的交易方向。',
+  "<b>Sealed batch.</b> Orders add up under encryption. There is no order-by-order execution, so there's nothing to front-run or sandwich.":
+    '<b>密封批次。</b>订单在加密状态下累加，不逐笔执行，因此无法被抢跑或夹击。',
+  '<b>Only totals are decrypted.</b> When the batch closes, the Zama network decrypts the two totals with a signed proof. Opposite flow matches at spot; only the net leftover trades against the pool.':
+    '<b>只解密总量。</b>批次关闭时，Zama 网络解密两个总量并附带签名证明。反向订单按现价撮合，只有净剩余部分与资金池交易。',
+  "<b>Private payouts.</b> Each trader's share is computed under encryption and sent as an encrypted balance.":
+    '<b>私密到账。</b>每位交易者的份额在加密状态下计算，并以加密余额形式发放。',
+  "<b>Limit, stated plainly:</b> batch totals are public. If every other order in a batch is yours, you can work out the rest. That's why a batch needs {n} orders, and why more traders means more privacy.":
+    '<b>坦白说明局限：</b>批次总量是公开的。如果一个批次中其他订单都是你的，你就能推算出剩下那笔。因此每个批次至少需要 {n} 笔订单，交易者越多，隐私越强。',
+
+  // footer + misc
+  'Pool {a}': '资金池 {a}',
+  'Test tokens only. No real value.': '仅限测试代币，无实际价值。',
+  Source: '源代码',
+  'Address copied. Paste it into the faucet.': '地址已复制，请粘贴到水龙头。',
+  'Copy this address: {a}': '请复制此地址：{a}',
+  "Couldn't reach BSC Testnet: {e}. Retrying…": '无法连接 BSC 测试网：{e}。正在重试…',
+};

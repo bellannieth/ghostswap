@@ -14,6 +14,8 @@ import {
 } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
+import { t } from './i18n';
+
 export type Deployment = {
   chainId: number;
   pool: Address;
@@ -58,7 +60,7 @@ export const publicClient: PublicClient = createPublicClient({
 
 export async function loadDeployment(): Promise<Deployment> {
   const res = await fetch(`${import.meta.env.BASE_URL}deployments/${CHAIN_ID}.json`, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Ghost Swap is not deployed on chain ${CHAIN_ID} yet.`);
+  if (!res.ok) throw new Error(t('Ghost Swap is not deployed on chain {id} yet.', { id: CHAIN_ID }));
   return (await res.json()) as Deployment;
 }
 
@@ -76,41 +78,84 @@ export function walletProviders(): Eip6963Detail[] {
   return [...discovered];
 }
 
+type InjectedWindow = { ethereum?: EIP1193Provider; binancew3w?: { ethereum?: EIP1193Provider } };
+
 export function injectedProvider(): EIP1193Provider | undefined {
-  const w = window as unknown as { ethereum?: EIP1193Provider; binancew3w?: { ethereum?: EIP1193Provider } };
+  const w = window as unknown as InjectedWindow;
   return discovered[0]?.provider ?? w.binancew3w?.ethereum ?? w.ethereum;
+}
+
+/**
+ * Wallet in-app browsers (Binance Wallet, MetaMask mobile, OKX) sometimes inject their provider
+ * after the page has loaded, so wait briefly for it instead of reporting "no wallet" too early.
+ */
+export function findProvider(waitMs = 2500): Promise<EIP1193Provider | undefined> {
+  const now = injectedProvider();
+  if (now) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearInterval(poll);
+      clearTimeout(timer);
+      window.removeEventListener('ethereum#initialized', done);
+      resolve(injectedProvider());
+    };
+    const poll = setInterval(() => {
+      window.dispatchEvent(new Event('eip6963:requestProvider'));
+      if (injectedProvider()) done();
+    }, 150);
+    const timer = setTimeout(done, waitMs);
+    window.addEventListener('ethereum#initialized', done, { once: true });
+  });
 }
 
 export async function connectWallet(provider: EIP1193Provider): Promise<{ wallet: WalletClient; account: Address }> {
   const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as Address[];
-  if (!accounts?.length) throw new Error('The wallet did not share an account.');
+  if (!accounts?.length) throw new Error(t('The wallet did not share an account.'));
   await ensureChain(provider);
   const wallet = createWalletClient({ account: accounts[0], chain, transport: custom(provider) });
   return { wallet, account: accounts[0] };
 }
 
+const rejected = (e: unknown) => (e as { code?: number }).code === 4001;
+
+/**
+ * Puts the wallet on BSC Testnet. Wallets disagree on error codes for an unknown chain
+ * (MetaMask: 4902, others: -32603, 4200 or none), so any failure other than the user saying
+ * no falls through to adding the network, then switching again, then checking the result.
+ */
 async function ensureChain(provider: EIP1193Provider) {
   const hexId = `0x${chain.id.toString(16)}` as Hex;
-  const current = (await provider.request({ method: 'eth_chainId' })) as Hex;
-  if (current?.toLowerCase() === hexId) return;
+  // Some wallets return the chain id as a decimal string or number instead of hex.
+  const onChain = async () => Number(await provider.request({ method: 'eth_chainId' })) === chain.id;
+  if (await onChain()) return;
   try {
     await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexId }] });
   } catch (err) {
-    const code = (err as { code?: number }).code;
-    if (code !== 4902 && code !== -32603) throw err;
-    await provider.request({
-      method: 'wallet_addEthereumChain',
-      params: [
-        {
-          chainId: hexId,
-          chainName: 'BNB Smart Chain Testnet',
-          nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
-          rpcUrls: BSC_TESTNET_RPCS,
-          blockExplorerUrls: ['https://testnet.bscscan.com'],
-        },
-      ],
-    });
+    if (rejected(err)) throw err;
+    try {
+      await provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [
+          {
+            chainId: hexId,
+            chainName: 'BNB Smart Chain Testnet',
+            nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
+            rpcUrls: BSC_TESTNET_RPCS,
+            blockExplorerUrls: ['https://testnet.bscscan.com'],
+          },
+        ],
+      });
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexId }] }).catch(() => {});
+    } catch (err2) {
+      if (rejected(err2)) throw err2;
+    }
   }
+  if (!(await onChain()))
+    throw new Error(
+      t(
+        'Your wallet could not switch to BNB Smart Chain Testnet. Switch the network to BSC Testnet (chain ID 97) in your wallet, then connect again.',
+      ),
+    );
 }
 
 // ---------------------------------------------------------------- FHEVM
