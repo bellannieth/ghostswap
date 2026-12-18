@@ -2,13 +2,13 @@
 
 **One app for private finance on BNB Chain.** Each module does one private thing well. The sidebar lists them all:
 
-| Module           | What it does                                                          | Built with    | Status                  |
-| ---------------- | --------------------------------------------------------------------- | ------------- | ----------------------- |
-| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders       | Zama FHE      | **Live on BSC Testnet** |
-| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone        | Zama FHE      | **Live on BSC Testnet** |
-| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet       | Nym           | Building                |
-| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes | Flap          | Building                |
-| Ghost Pay        | Private payments: deposit once, then pay without linking the two      | Privacy Pools | Building                |
+| Module           | What it does                                                            | Built with | Status                  |
+| ---------------- | ----------------------------------------------------------------------- | ---------- | ----------------------- |
+| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE   | **Live on BSC Testnet** |
+| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE   | **Live on BSC Testnet** |
+| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet         | Nym        | Building                |
+| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Flap       | Building                |
+| Ghost Pay        | Private payments: shield once, then pay without showing who or how much | AnomaPay   | Building                |
 
 Everything runs on BSC Testnet with test tokens, so nobody needs real funds. Modules marked Building are not simulated:
 they show how they will work until the real flow ships.

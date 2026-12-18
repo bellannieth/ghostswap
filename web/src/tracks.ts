@@ -68,13 +68,15 @@ export const TRACKS: Track[] = [
   },
   {
     id: 'pay',
-    partner: 'Privacy Pools',
+    partner: 'AnomaPay',
     module: 'Ghost Pay',
     live: false,
-    pitch: tx('Private payments on BNB Chain: deposit once, then pay without linking the two.'),
+    pitch: tx(
+      'Private payments on BNB Chain: shield stablecoins once, then pay anyone without showing amounts or who paid whom.',
+    ),
     plan: [
-      tx('Deposit and private withdrawal to any address with the Privacy Pools v2 SDK.'),
-      tx('A simple pay screen for merchants and agents, with what stays private spelled out.'),
+      tx('Shield, send privately and withdraw on BNB Chain with the AnomaPay SDK.'),
+      tx('Payment links and one-click payouts to many people, with what stays private spelled out.'),
     ],
     icon: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   },

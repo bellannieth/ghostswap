@@ -1,7 +1,7 @@
 # Ghost Agent whitepaper
 
 **Private finance on BNB Chain.** This document describes how each Ghost Agent module works, what it keeps private,
-who can see what, and where its limits are. For running and deploying the code, see the [README](README.md).
+who can see what, and where its limits are.
 
 - [1. Overview](#1-overview)
 - [2. Building blocks](#2-building-blocks)
@@ -17,13 +17,13 @@ hunted, a large bid in a token launch can be copied or front-run, and a payment 
 
 Ghost Agent is one app with several modules. Each removes one of these leaks:
 
-| Module       | Leak it removes                                 | Technology    | Status              |
-| ------------ | ----------------------------------------------- | ------------- | ------------------- |
-| Ghost Swap   | Order size, direction and stop prices           | Zama FHE      | Live on BSC Testnet |
-| Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE      | Live on BSC Testnet |
-| Ghost Pay    | The link between a deposit and a payment        | Privacy Pools | Building            |
-| Ghost Route  | The user's IP address and network metadata      | Nym           | Building            |
-| Ghost Raise  | Individual contributions to a fundraising vault | Flap          | Building            |
+| Module       | Leak it removes                                 | Technology | Status              |
+| ------------ | ----------------------------------------------- | ---------- | ------------------- |
+| Ghost Swap   | Order size, direction and stop prices           | Zama FHE   | Live on BSC Testnet |
+| Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE   | Live on BSC Testnet |
+| Ghost Pay    | Who paid whom, and how much                     | AnomaPay   | Building            |
+| Ghost Route  | The user's IP address and network metadata      | Nym        | Building            |
+| Ghost Raise  | Individual contributions to a fundraising vault | Flap       | Building            |
 
 Each module states plainly what stays public. Privacy that is overstated is worse than none, because users act on it.
 

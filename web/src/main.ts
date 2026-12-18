@@ -26,6 +26,7 @@ import {
 } from './chain';
 import { lang, setLang, t } from './i18n';
 import { TRACKS, type Track, type TrackId, trackById } from './tracks';
+import { bindDocs, docsHtml } from './docs';
 import { createLaunchModule } from './launch';
 import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
@@ -115,7 +116,8 @@ const S = {
   chainTime: 0,
   loaded: false,
   menu: false, // account menu open
-  track: 'swap' as TrackId, // selected hackathon track (from the URL hash)
+  track: 'swap' as TrackId, // selected module (from the URL hash)
+  docs: false, // the Docs page is open (#docs)
   nav: false, // mobile menu open
 };
 
@@ -904,16 +906,17 @@ const ICON_MENU =
   '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>';
 const ICON_DOC =
   '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>';
-const ICON_CODE = '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>';
 const ICON_LINK = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 
 function render() {
   const focusId = document.activeElement?.id;
   const caret = (document.activeElement as HTMLInputElement | null)?.selectionStart ?? null;
   const track = trackById(S.track)!;
-  const body = S.error
-    ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
-    : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
+  const body = S.docs
+    ? docsView()
+    : S.error
+      ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
+      : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
   app.innerHTML = `<div class="app-shell ${S.nav ? 'nav-open' : ''}">
     ${sidebar()}
     <div class="scrim" data-act="navclose"></div>
@@ -932,7 +935,7 @@ function render() {
 /** Left menu: logo, then the modules grouped by status, then links. */
 function sidebar() {
   const item = (tr: Track) =>
-    `<a class="nav-item ${tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${tr.id === S.track ? 'aria-current="page"' : ''}>
+    `<a class="nav-item ${!S.docs && tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${!S.docs && tr.id === S.track ? 'aria-current="page"' : ''}>
       ${icon(tr.icon)}<span class="nav-text"><span class="nav-name">${esc(tr.module)}</span><span class="nav-sub">${t('Built with {p}', { p: esc(tr.partner) })}</span></span>
     </a>`;
   const group = (label: string, items: string) =>
@@ -943,7 +946,7 @@ function sidebar() {
   const building = TRACKS.filter((x) => !x.live)
     .map(item)
     .join('');
-  const links = `<a class="nav-item" href="https://github.com/bellannieth/ghostswap/blob/main/WHITEPAPER.md" target="_blank" rel="noopener">${icon(ICON_DOC)}<span class="nav-text"><span class="nav-name">${t('Whitepaper')}</span></span></a><a class="nav-item" href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${icon(ICON_CODE)}<span class="nav-text"><span class="nav-name">${t('Source code')}</span></span></a>${
+  const links = `<a class="nav-item ${S.docs ? 'on' : ''}" href="#docs" ${S.docs ? 'aria-current="page"' : ''}>${icon(ICON_DOC)}<span class="nav-text"><span class="nav-name">${t('Docs')}</span><span class="nav-sub">${t('Whitepaper')}</span></span></a>${
     EXPLORER && S.dep
       ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
       : ''
@@ -976,6 +979,16 @@ function header() {
 }
 
 /** Centered title block and gold call to action. */
+/** Docs page: the whitepaper, rendered in the app. */
+function docsView() {
+  return `<section class="module-hero">
+    <div class="mh-meta mono">${t('Docs')}</div>
+    <h1>${t('Whitepaper')}</h1>
+    <p>${t('How each module works, what stays private, and where the limits are.')}</p>
+  </section>
+  <article class="card doc">${docsHtml()}</article>`;
+}
+
 function moduleHero(tr: Track) {
   const cta = !tr.live
     ? ''
@@ -1249,7 +1262,6 @@ function footer() {
   return `<footer>
     <span>${t('Pool {a}', { a: link(S.dep?.pool) })}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>${S.dep?.launchpad ? `<span>${t('Launchpad {a}', { a: link(S.dep.launchpad) })}</span>` : ''}
     <span>${t('Test tokens only. No real value.')}</span>
-    <a href="https://github.com/bellannieth/ghostswap" target="_blank" rel="noopener">${t('Source')}</a>
   </footer>`;
 }
 
@@ -1337,6 +1349,7 @@ function bind() {
     .forEach((el) => el.addEventListener('click', () => cancelGhost(BigInt(el.dataset.cancelghost!))));
 
   Launch.bind(app);
+  bindDocs(app);
 
   const amount = document.getElementById('amount') as HTMLInputElement | null;
   amount?.addEventListener('input', () => {
@@ -1350,17 +1363,20 @@ function bind() {
 
 // ================================================================ boot
 
-const routeFromHash = (): TrackId => trackById(location.hash.slice(1))?.id ?? 'swap';
+const routeFromHash = (): TrackId => trackById(location.hash.slice(1))?.id ?? S.track;
+const docsFromHash = () => location.hash === '#docs';
 
 async function boot() {
-  S.track = routeFromHash();
+  S.docs = docsFromHash();
+  S.track = S.docs ? 'swap' : routeFromHash();
   window.addEventListener('hashchange', () => {
+    S.docs = docsFromHash();
     S.track = routeFromHash();
     S.menu = false;
     S.nav = false;
     render();
     window.scrollTo({ top: 0 });
-    if (S.track === 'launch') refresh().catch(() => {});
+    if (!S.docs && S.track === 'launch') refresh().catch(() => {});
   });
   render();
   try {
@@ -1392,7 +1408,7 @@ async function boot() {
   setInterval(() => {
     S.now = Math.floor(Date.now() / 1000);
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
-    if (S.track === 'launch') Launch.tick();
+    if (!S.docs && S.track === 'launch') Launch.tick();
     const el = document.querySelector('.card[aria-live] .stamp');
     if (el && !S.busy) {
       const { secsLeft, ready } = batchCountdown();

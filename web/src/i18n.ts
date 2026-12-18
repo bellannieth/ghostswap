@@ -279,15 +279,8 @@ export const ZH: Record<string, string> = {
     '出价由 Zama FHE 加密密封，分配遵循公开、可审计的规则。',
   'After launch, trade it through Ghost Swap’s sealed batches so nobody sees your size.':
     '发行后通过 Ghost Swap 的密封批次交易，没人能看到你的仓位大小。',
-  'Private payments on BNB Chain: deposit once, then pay without linking the two.':
-    'BNB Chain 上的私密支付：存入一次，付款时无法与存款关联。',
-  'Deposit and private withdrawal to any address with the Privacy Pools v2 SDK.':
-    '使用 Privacy Pools v2 SDK 存款，并私密提取到任意地址。',
-  'A simple pay screen for merchants and agents, with what stays private spelled out.':
-    '为商家和智能体提供简洁的支付界面，并写明哪些信息保持私密。',
 
   // Ghost Agent layout
-  'Source code': '源代码',
   'Pool on BscScan': '在 BscScan 查看资金池',
   Links: '链接',
   Menu: '菜单',
@@ -298,7 +291,6 @@ export const ZH: Record<string, string> = {
   // footer + misc
   'Pool {a}': '资金池 {a}',
   'Test tokens only. No real value.': '仅限测试代币，无实际价值。',
-  Source: '源代码',
   'Address copied. Paste it into the faucet.': '地址已复制，请粘贴到水龙头。',
   'Copy this address: {a}': '请复制此地址：{a}',
   "Couldn't reach BSC Testnet: {e}. Retrying…": '无法连接 BSC 测试网：{e}。正在重试…',
@@ -394,4 +386,13 @@ export const ZH: Record<string, string> = {
     '批次达到 {n} 笔订单且已过 {s} 秒后，任何人都可以关闭它。',
   'One-time: lets Ghost Launch take the amount you encrypt.': '仅需一次：允许 Ghost Launch 划转你加密的金额。',
   'Anyone can do this after the deadline.': '截止后任何人都可以执行。',
+  Docs: '文档',
+  'How each module works, what stays private, and where the limits are.':
+    '每个模块如何运作、哪些内容保持私密，以及其局限所在。',
+  'Private payments on BNB Chain: shield stablecoins once, then pay anyone without showing amounts or who paid whom.':
+    'BNB Chain 上的私密支付：只需一次将稳定币转入屏蔽池，之后向任何人付款都不会公开金额或谁付给了谁。',
+  'Shield, send privately and withdraw on BNB Chain with the AnomaPay SDK.':
+    '使用 AnomaPay SDK 在 BNB Chain 上屏蔽资产、私密转账和提取。',
+  'Payment links and one-click payouts to many people, with what stays private spelled out.':
+    '支付链接和一键向多人付款，并清楚说明哪些内容保持私密。',
 };
