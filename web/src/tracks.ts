@@ -36,7 +36,7 @@ export const TRACKS: Track[] = [
     id: 'route',
     partner: 'Nym',
     module: 'Ghost Route',
-    live: false,
+    live: true,
     pitch: tx('Every request the app makes to BNB Chain goes through the Nym mixnet, with a live routing report.'),
     plan: [
       tx('Send RPC and relayer traffic through Nym mix-fetch, with a switch that blocks any clearnet bypass.'),

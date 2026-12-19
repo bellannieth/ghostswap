@@ -211,6 +211,7 @@ export function createHome(ctx: HomeCtx) {
   const MOD_ART: Record<string, string> = {
     swap: `<svg viewBox="0 0 160 90" class="art art-swap"><rect class="a1" x="14" y="24" width="44" height="10" rx="2"/><rect class="a2" x="14" y="44" width="30" height="10" rx="2"/><rect class="a3" x="14" y="64" width="52" height="10" rx="2"/><path class="ln" d="M70 49h24"/><rect class="tot" x="100" y="36" width="46" height="26" rx="4"/><text x="123" y="53" text-anchor="middle">1 price</text></svg>`,
     launch: `<svg viewBox="0 0 160 90" class="art art-launch"><rect class="b b1" x="18" y="50" width="14" height="28" rx="2"/><rect class="b b2" x="40" y="36" width="14" height="42" rx="2"/><rect class="b b3" x="62" y="58" width="14" height="20" rx="2"/><rect class="b b4" x="84" y="28" width="14" height="50" rx="2"/><path class="ln" d="M10 26h140" stroke-dasharray="4 4"/><text x="150" y="20" text-anchor="end">same price</text></svg>`,
+    route: `<svg viewBox="0 0 160 90" class="art art-route"><circle class="coin" cx="20" cy="45" r="8"/><circle class="b" cx="62" cy="24" r="6"/><circle class="b" cx="62" cy="66" r="6"/><circle class="b" cx="100" cy="45" r="6"/><circle class="coin2" cx="140" cy="45" r="8"/><path class="ln" d="M28 45L56 26M68 26l26 16M68 64l26-16M106 45h26M28 45l28 19"/></svg>`,
     pay: `<svg viewBox="0 0 160 90" class="art art-pay"><circle class="coin" cx="24" cy="46" r="10"/><path class="shield" d="M80 18l22 8v18c0 14-10 24-22 28-12-4-22-14-22-28V26z"/><circle class="coin2" cx="136" cy="46" r="10"/><path class="ln" d="M36 46h20M104 46h20"/></svg>`,
   };
 
@@ -224,7 +225,7 @@ export function createHome(ctx: HomeCtx) {
             ${MOD_ART[m.id] ?? ''}
             <b>${m.module}</b>
             <span>${t(m.pitch)}</span>
-            <span class="mod-net ${m.mainnet ? 'main' : ''}">${m.mainnet ? t('Real tokens on BNB Chain') : t('Free test tokens on BSC Testnet')}</span>
+            <span class="mod-net ${m.mainnet ? 'main' : ''}">${m.id === 'route' ? t('Hides your IP address, on every module') : m.mainnet ? t('Real tokens on BNB Chain') : t('Free test tokens on BSC Testnet')}</span>
             <span class="mod-go">${t('Open {m}', { m: m.module })}</span>
           </a>`,
         )

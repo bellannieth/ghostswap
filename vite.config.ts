@@ -8,7 +8,8 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
-    chunkSizeWarningLimit: 9000,
+    // The Nym mixnet client (Ghost Route) is one ~18 MB chunk; it loads only when routing is on.
+    chunkSizeWarningLimit: 19000,
   },
   // The AnomaPay SDK finds its WebAssembly next to its own module; pre-bundling would move it.
   optimizeDeps: { exclude: ['@anomaorg/anoma-app-sdk', '@anomaorg/arm-bindings'] },

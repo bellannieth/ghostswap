@@ -1,4 +1,6 @@
 import './style.css';
+// Ghost Route must load first: it wraps fetch before anything else can talk to the network.
+import { createRouteModule } from './route';
 
 import {
   type Address,
@@ -960,6 +962,10 @@ const Start = createStart({
   short,
 });
 
+// ================================================================ Ghost Route
+
+const Route = createRouteModule({ render: () => render(), toast, esc });
+
 // ================================================================ rendering
 
 /**
@@ -1077,6 +1083,7 @@ function render() {
   const focusId = document.activeElement?.id;
   const caret = (document.activeElement as HTMLInputElement | null)?.selectionStart ?? null;
   const track = trackById(S.track)!;
+  Route.leave();
   const body = S.home
     ? '<div id="home-slot"></div>'
     : S.start
@@ -1147,6 +1154,7 @@ function header() {
     <button class="icon-btn menu-btn" data-act="nav" aria-label="${t('Menu')}">${icon(ICON_MENU)}</button>
     <a class="logo top-logo" href="#home"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
     <span class="spacer"></span>
+    ${Route.pill()}
     <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span>${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
     <span class="lang-wrap"><button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" aria-haspopup="menu" aria-expanded="${S.langMenu}">${icon(ICON_GLOBE)}<span class="lang-name">${LANGS.find((l) => l.id === lang)!.name}</span></button>${
       S.langMenu
@@ -1173,13 +1181,13 @@ function docsView() {
 
 function moduleHero(tr: Track) {
   const cta =
-    !tr.live || tr.id === 'pay'
+    !tr.live || tr.id === 'pay' || tr.id === 'route'
       ? ''
       : S.account
         ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : tr.id === 'raise' ? t('Create a raise') : t('Place a sealed order')} →</button>`
         : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
   return `<section class="module-hero">
-    <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.mainnet ? t('Live on BNB Chain') : t('Live on BSC Testnet')}</span></div>
+    <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.id === 'route' ? t('Live in your browser') : tr.mainnet ? t('Live on BNB Chain') : t('Live on BSC Testnet')}</span></div>
     <h1>${esc(tr.module)}</h1>
     <p>${t(tr.pitch)}</p>
     ${cta}
@@ -1190,6 +1198,7 @@ function liveModule(tr: Track) {
   if (tr.id === 'launch') return Launch.appView();
   if (tr.id === 'raise') return Raise.appView();
   if (tr.id === 'pay') return Pay.appView();
+  if (tr.id === 'route') return Route.appView();
   return `<div class="grid">
       <div class="stack">${tradeCard()}${walletCard()}</div>
       <div class="stack">${batchCard()}${ledgerCard()}${myCard()}</div>
@@ -1558,6 +1567,7 @@ function bind() {
   Launch.bind(app);
   Raise.bind(app);
   Pay.bind(app);
+  Route.bind(app);
   bindDocs(app);
 
   const amount = document.getElementById('amount') as HTMLInputElement | null;
