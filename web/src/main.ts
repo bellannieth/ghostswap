@@ -26,7 +26,10 @@ import {
   loadDeployment,
   publicClient,
 } from './chain';
-import { lang, setLang, t } from './i18n';
+import { LANGS, lang, ready, setLang, t, type Lang } from './i18n';
+import { initFx, scrambleNew, spotlight } from './fx';
+import { createHome, intro } from './home';
+import { createStart } from './start';
 import { TRACKS, type Track, type TrackId, trackById } from './tracks';
 import { bindDocs, docsHtml } from './docs';
 import { createLaunchModule } from './launch';
@@ -109,6 +112,7 @@ const S = {
   bal1: ZERO_HANDLE as Hex,
   operatorOk: false,
   gas: 0n,
+  gasFor: undefined as Address | undefined, // the account `gas` was read for
   feed: [] as Order[],
   myOrders: [] as Order[],
   myGhosts: [] as Ghost[],
@@ -119,8 +123,11 @@ const S = {
   chainTime: 0,
   loaded: false,
   menu: false, // account menu open
+  langMenu: false, // language menu open
   track: 'swap' as TrackId, // selected module (from the URL hash)
   docs: false, // the Docs page is open (#docs)
+  home: false, // the Home page is open (no hash, or #home)
+  start: false, // the Get started page is open (#start)
   nav: false, // mobile menu open
 };
 
@@ -145,12 +152,12 @@ const isZero = (h: Hex) => !h || /^0x0*$/.test(h);
 function sealed(handle: Hex | undefined, width = 72, render?: (v: bigint | boolean) => string): string {
   if (handle && S.revealed.has(handle)) {
     const v = S.revealed.get(handle)!;
-    return `<span class="revealed">${render ? render(v) : typeof v === 'bigint' ? fmt(v) : String(v)}</span>`;
+    return `<span class="revealed" data-h="${handle}">${render ? render(v) : typeof v === 'bigint' ? fmt(v) : String(v)}</span>`;
   }
   return `<span class="sealed" style="width:${width}px" title="Encrypted: ${handle ?? ''}"></span>`;
 }
 
-function toast(html: string, kind: '' | 'err' = '', ms = 6000) {
+function toast(html: string, kind: '' | 'err' | 'tx' = '', ms = 6000) {
   let box = document.querySelector('.toasts');
   if (!box) {
     box = document.createElement('div');
@@ -347,7 +354,7 @@ async function refreshMine() {
     publicClient.readContract({ address: tok(1), abi: GhostTokenAbi, functionName: 'isOperator', args: [me, pool()] }),
     publicClient.getBalance({ address: me }),
   ]);
-  Object.assign(S, { bal0: b0, bal1: b1, operatorOk: op0 && op1, gas });
+  Object.assign(S, { bal0: b0, bal1: b1, operatorOk: op0 && op1, gas, gasFor: S.account });
 
   const mine = orderEvents.filter((e) => same(e.trader, me)).map((e) => e.orderId);
   S.myOrders = (await getOrders(mine.slice(-30))).reverse();
@@ -537,18 +544,31 @@ function noWallet() {
 }
 
 /** Sends a transaction, shows progress, waits for it to be mined, then refreshes. */
+/** A transaction toast that moves through its real stages: sign, wait for the block, confirmed. */
+function txSteps(label: string, stage: 0 | 1 | 2, link = '') {
+  const names = [t('Confirm in your wallet…'), t('Waiting for the block…'), t('Confirmed')];
+  return `<b>${esc(label)}</b><ol class="tx-steps">${names
+    .map((n, i) => `<li class="${i < stage || stage === 2 ? 'done' : i === stage ? 'now' : ''}">${n}</li>`)
+    .join('')}</ol>${link}`;
+}
+
 async function send(label: string, fn: () => Promise<Hex>): Promise<boolean> {
-  const tt = toast(`<b>${esc(label)}</b><br>${t('Confirm in your wallet…')}`, '', 0);
+  const tt = toast(txSteps(label, 0), 'tx', 0);
+  const body = tt.querySelector('div')!;
   try {
     const hash = await fn();
-    tt.querySelector('div')!.innerHTML =
-      `<b>${esc(label)}</b><br>${t('Waiting for the block…')} ${EXPLORER ? `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">${t('view')}</a>` : ''}`;
+    const link = EXPLORER ? `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">${t('view')}</a>` : '';
+    body.innerHTML = txSteps(label, 1, link);
     const r = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
-    tt.remove();
     if (r.status !== 'success') {
+      tt.remove();
       toast(t('{label} failed on-chain.', { label: esc(label) }), 'err');
       return false;
     }
+    // Only now, with a successful receipt in hand, does the toast say Confirmed.
+    body.innerHTML = txSteps(label, 2, link);
+    tt.classList.add('ok');
+    setTimeout(() => tt.remove(), 3500);
     return true;
   } catch (e) {
     tt.remove();
@@ -874,7 +894,8 @@ const Launch = createLaunchModule({
 // ================================================================ Ghost Pay
 
 /** True on the Ghost Pay page, which runs on BNB Chain mainnet instead of BSC Testnet. */
-const onPay = () => !S.docs && S.track === 'pay';
+const inModule = () => !S.docs && !S.home && !S.start;
+const onPay = () => inModule() && S.track === 'pay';
 
 const Pay = createPayModule({
   account: () => S.account,
@@ -888,7 +909,88 @@ const Pay = createPayModule({
   short,
 });
 
+const Home = createHome({
+  account: () => S.account,
+  gas: () => S.gas,
+  orders: () => S.myOrders.length,
+  isLocal: IS_LOCAL,
+  faucet: TBNB_FAUCET,
+  bot: TBNB_BOT,
+  connect: () => void connect(),
+});
+
+const Start = createStart({
+  account: () => S.account,
+  gas: () => S.gas,
+  gasKnown: () => !!S.account && S.gasFor === S.account,
+  isLocal: IS_LOCAL,
+  faucet: TBNB_FAUCET,
+  bot: TBNB_BOT,
+  connect: () => void connect(),
+  short,
+});
+
 // ================================================================ rendering
+
+/**
+ * Swap's step strip: where you are, from real state, and the one thing to do next.
+ * Clicking a step scrolls to the card that handles it and pulses it.
+ */
+function swapGuide() {
+  const gasOk = IS_LOCAL || S.gas >= 2_000_000_000_000_000n;
+  const hasTokens = !isZero(S.bal0) || !isZero(S.bal1);
+  const claimable = S.myOrders.some((o) => batchStatus(o).key === 'Ready to claim');
+  const steps = [
+    { done: !!S.account, label: t('Connect'), to: '#c-wallet' },
+    { done: !!S.account && gasOk, label: t('Test gas'), to: '#c-wallet' },
+    { done: !!S.account && hasTokens, label: t('Test tokens'), to: '#c-wallet' },
+    { done: !!S.account && S.operatorOk, label: t('Enable trading'), to: '#c-trade' },
+    { done: S.myOrders.length > 0, label: t('Sealed order'), to: '#c-trade' },
+    { done: false, label: t('Claim'), to: S.account ? '#c-mine' : '#c-trade' },
+  ];
+  const now = steps.findIndex((x) => !x.done);
+  const dis = S.busy ? 'disabled' : '';
+  const coach = [
+    [
+      t('Connect a wallet to start. It switches to BSC Testnet for you.'),
+      `<button class="btn sm" data-act="connect">${t('Connect wallet')}</button>`,
+    ],
+    [
+      t('You need a little tBNB to pay gas. The Telegram bot has no requirements.'),
+      `<a class="btn sm" href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot ↗</a><button class="btn ghost sm" data-act="copyaddr">${t('Copy my address')}</button>`,
+    ],
+    [
+      t('Claim free test tokens: 10 gBNB and 6,000 gUSD.'),
+      `<button class="btn sm" data-act="faucet" ${dis}>${t('Get 10 gBNB + 6,000 gUSD')}</button>`,
+    ],
+    [
+      t('Let the pool move your encrypted tokens. One approval for each token.'),
+      `<button class="btn sm" data-act="enable" ${dis}>${t('Enable trading')}</button>`,
+    ],
+    [
+      t('Place a sealed order. On the public ledger it shows up as a gold bar.'),
+      `<button class="btn sm" data-act="cta">${t('Place a sealed order')}</button>`,
+    ],
+    claimable
+      ? [
+          t('Your batch is settled. Claim your fill.'),
+          `<button class="btn sm" data-guide="#c-mine">${t('Go to your orders')}</button>`,
+        ]
+      : [
+          t('Your order is sealed. When the batch has enough orders and its timer ends, anyone can close it.'),
+          `<button class="btn ghost sm" data-guide="#c-batch">${t('Watch the batch')}</button>`,
+        ],
+  ][now];
+  return `<nav class="guide" aria-label="${t('Steps')}">
+    <ol>${steps
+      .map(
+        (x, i) =>
+          `<li class="${x.done ? 'done' : i === now ? 'now' : ''}"><button data-guide="${x.to}" ${i === now ? 'aria-current="step"' : ''}><span class="g-m" aria-hidden="true">${x.done ? '✓' : i + 1}</span>${x.label}</button></li>`,
+      )
+      .join('')}</ol>
+    <div class="coach"><span class="coach-dot" aria-hidden="true"></span><p>${coach[0]}</p><div class="coach-act">${coach[1]}</div></div>
+  </nav>`;
+}
 
 function estimate(): string {
   const amt = parsedAmount();
@@ -937,23 +1039,34 @@ const ICON_MENU =
   '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>';
 const ICON_DOC =
   '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>';
+const ICON_HOME = '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>';
+const ICON_START = '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>';
 const ICON_LINK = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 
 function render() {
   const focusId = document.activeElement?.id;
   const caret = (document.activeElement as HTMLInputElement | null)?.selectionStart ?? null;
   const track = trackById(S.track)!;
-  const body = S.docs
-    ? docsView()
-    : S.error
-      ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
-      : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
+  const body = S.home
+    ? '<div id="home-slot"></div>'
+    : S.start
+      ? '<div id="start-slot"></div>'
+      : S.docs
+        ? docsView()
+        : S.error
+          ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
+          : `${moduleHero(track)}${track.id === 'swap' && track.live ? swapGuide() : ''}${track.live ? liveModule(track) : buildingModule(track)}`;
   app.innerHTML = `<div class="app-shell ${S.nav ? 'nav-open' : ''}">
     ${sidebar()}
     <div class="scrim" data-act="navclose"></div>
     <div class="page">${header()}<div class="page-body">${body}${footer()}</div></div>
   </div>`;
   bind();
+  const slot = document.getElementById('home-slot');
+  if (slot) Home.mount(slot);
+  const sslot = document.getElementById('start-slot');
+  if (sslot) Start.mount(sslot);
+  scrambleNew(app);
   if (focusId) {
     const el = document.getElementById(focusId) as HTMLInputElement | null;
     if (el) {
@@ -966,7 +1079,7 @@ function render() {
 /** Left menu: logo, then the modules grouped by status, then links. */
 function sidebar() {
   const item = (tr: Track) =>
-    `<a class="nav-item ${!S.docs && tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${!S.docs && tr.id === S.track ? 'aria-current="page"' : ''}>
+    `<a class="nav-item ${inModule() && tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${inModule() && tr.id === S.track ? 'aria-current="page"' : ''}>
       ${icon(tr.icon)}<span class="nav-text"><span class="nav-name">${esc(tr.module)}</span><span class="nav-sub">${t('Built with {p}', { p: esc(tr.partner) })}</span></span>
     </a>`;
   const group = (label: string, items: string) =>
@@ -982,9 +1095,10 @@ function sidebar() {
       ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
       : ''
   }`;
+  const home = `<a class="nav-item ${S.home ? 'on' : ''}" href="#home" ${S.home ? 'aria-current="page"' : ''}>${icon(ICON_HOME)}<span class="nav-text"><span class="nav-name">${t('Home')}</span><span class="nav-sub">${t('What Ghost Agent does')}</span></span></a>`;
   return `<aside class="side" aria-label="${t('Modules')}">
-    <a class="side-logo" href="#swap"><img src="./logo.svg" alt="" width="30" height="30" />GHOST AGENT</a>
-    <nav>${group(t('Live'), live)}${group(t('Building'), building)}${group(t('Links'), links)}</nav>
+    <a class="side-logo" href="#home"><img src="./logo.svg" alt="" width="30" height="30" />GHOST AGENT</a>
+    <nav>${home}<a class="nav-item ${S.start ? 'on' : ''}" href="#start" ${S.start ? 'aria-current="page"' : ''}>${icon(ICON_START)}<span class="nav-text"><span class="nav-name">${t('Get started')}</span><span class="nav-sub">${t('Set up in a minute')}</span></span></a>${group(t('Live'), live)}${group(t('Building'), building)}${group(t('Links'), links)}</nav>
   </aside>`;
 }
 
@@ -1001,10 +1115,17 @@ function header() {
     : `<button class="btn" data-act="connect">${t('Connect wallet')}</button>`;
   return `<header class="top">
     <button class="icon-btn menu-btn" data-act="nav" aria-label="${t('Menu')}">${icon(ICON_MENU)}</button>
-    <a class="logo top-logo" href="#swap"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
+    <a class="logo top-logo" href="#home"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
     <span class="spacer"></span>
     <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span>${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
-    <button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" lang="${lang === 'zh' ? 'en' : 'zh-CN'}">${icon(ICON_GLOBE)}<span>${lang === 'zh' ? 'EN' : '中文'}</span></button>
+    <span class="lang-wrap"><button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" aria-haspopup="menu" aria-expanded="${S.langMenu}">${icon(ICON_GLOBE)}<span class="lang-name">${LANGS.find((l) => l.id === lang)!.name}</span></button>${
+      S.langMenu
+        ? `<span class="lang-menu" role="menu">${LANGS.map(
+            (l) =>
+              `<button role="menuitemradio" aria-checked="${l.id === lang}" data-lang="${l.id}" lang="${l.html}" class="${l.id === lang ? 'on' : ''}"><span class="flag" aria-hidden="true">${l.flag}</span>${l.name}<span class="check" aria-hidden="true">${l.id === lang ? '✓' : ''}</span></button>`,
+          ).join('')}</span>`
+        : ''
+    }</span>
     ${acct}
   </header>`;
 }
@@ -1093,7 +1214,7 @@ function tradeCard() {
       <p class="hint">${t('Ghost order slots: {used}/{max}.', { used: S.liveGhosts, max: S.maxGhosts })}</p>`
     : '';
 
-  return `<section class="card" aria-label="${t('Trade')}">
+  return `<section class="card" id="c-trade" aria-label="${t('Trade')}">
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="swap" aria-selected="${!isGhost}">${t('Sealed swap')}</button>
       <button role="tab" data-tab="ghost" aria-selected="${isGhost}">${t('Ghost order')}</button>
@@ -1114,7 +1235,7 @@ function tradeCard() {
 
 function walletCard() {
   if (!S.account) {
-    return `<section class="card"><h2>${t('Get started')}</h2><ol class="steps">
+    return `<section class="card" id="c-wallet"><h2>${t('Get started')}</h2><ol class="steps">
       <li><span>${t('<b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.')}</span></li>
       <li><span>${t(
         '<b>Get free test tokens</b>: tBNB for gas from the {faucet} (needs a small mainnet BNB balance) or {bot} on Telegram (no requirements), then gBNB and gUSD with one click here.',
@@ -1123,11 +1244,11 @@ function walletCard() {
           bot: `<a href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot</a>`,
         },
       )}</span></li>
-      <li><span>${t('<b>Place a sealed order.</b> Watch the public ledger: everyone sees a black bar. You see your trade.')}</span></li>
+      <li><span>${t('<b>Place a sealed order.</b> Watch the public ledger: everyone sees a gold bar. You see your trade.')}</span></li>
     </ol></section>`;
   }
   const lowGas = !IS_LOCAL && S.gas < 2_000_000_000_000_000n;
-  return `<section class="card">
+  return `<section class="card" id="c-wallet">
     <h2>${t('Your encrypted balances')} <span class="right"><button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? t('Refresh private view') : t('Reveal (only to you)')}</button></span></h2>
     <div class="balances">
       <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 90)}</b></div>
@@ -1143,7 +1264,8 @@ function walletCard() {
 
 function batchCard() {
   const b = S.batch;
-  if (!b) return `<section class="card"><h2>${t('Current batch')}</h2><p class="empty">${t('Loading…')}</p></section>`;
+  if (!b)
+    return `<section class="card" id="c-batch"><h2>${t('Current batch')}</h2><p class="empty">${t('Loading…')}</p></section>`;
   const { secsLeft, ready } = batchCountdown();
   const n = b.marketOrders;
   const meter = Array.from(
@@ -1168,7 +1290,7 @@ function batchCard() {
     )
     .join('');
 
-  return `<section class="card" aria-live="polite">
+  return `<section class="card" id="c-batch" aria-live="polite">
     <h2>${t('Current batch')} <span class="right">${status}</span></h2>
     <div class="batch-head"><span class="num">#${S.currentBatch}</span><span class="muted">${n === 1 ? t('1 sealed order') : t('{n} sealed orders', { n })} · ${S.liveGhosts === 1 ? t('1 ghost order watching') : t('{n} ghost orders watching', { n: S.liveGhosts })}</span></div>
     <div class="meter" aria-hidden="true">${meter}</div>
@@ -1215,12 +1337,12 @@ function ledgerCard() {
           <div class="line"><span class="muted">${t('Ghost trigger prices')}</span>${sealed(undefined, 60)}</div></div>
       </div>`
     : '';
-  return `<section class="card">
+  return `<section class="card" id="c-ledger">
     <h2>${t('What the chain sees')} <span class="right muted">${t('latest orders')}</span></h2>
     ${
       rows
         ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>${t('Order')}</th><th class="hide-sm">${t('Trader')}</th><th>${t('Type')}</th><th>${t('gBNB in')}</th><th>${t('gUSD in')}</th><th class="hide-sm">${t('Batch')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : `<p class="empty">${t('No orders yet. Be the first: everyone will see a black bar.')}</p>`
+        : `<p class="empty">${t('No orders yet. Be the first: everyone will see a gold bar.')}</p>`
     }
     ${settled}
   </section>`;
@@ -1273,7 +1395,7 @@ function myCard() {
         <button class="btn ghost sm" data-cancelghost="${g.id}" ${S.busy ? 'disabled' : ''}>${expired ? t('Withdraw') : t('Cancel')}</button></div>`;
     })
     .join('');
-  return `<section class="card">
+  return `<section class="card" id="c-mine">
     <h2>${t('Your orders')} <span class="right">${
       worthClaiming.length > 1
         ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>${t('Claim all ({n})', { n: worthClaiming.length })}</button>`
@@ -1310,7 +1432,7 @@ function bind() {
     el.addEventListener('click', (ev) => {
       const a = el.dataset.act;
       // Clicks inside the account menu re-render the header; don't let the outside-click handler see them.
-      if (a === 'account' || a === 'copyacct') ev.stopPropagation();
+      if (a === 'account' || a === 'copyacct' || a === 'lang') ev.stopPropagation();
       if (a === 'connect') connect();
       else if (a === 'enable') enable();
       else if (a === 'faucet') faucet();
@@ -1339,7 +1461,8 @@ function bind() {
           () => toast(t('Copy this address: {a}', { a: S.account! }), '', 15000),
         );
       } else if (a === 'lang') {
-        setLang(lang === 'zh' ? 'en' : 'zh');
+        S.langMenu = !S.langMenu;
+        S.menu = false;
         render();
       } else if (a === 'copyaddr' && S.account)
         navigator.clipboard.writeText(S.account).then(
@@ -1386,6 +1509,20 @@ function bind() {
     .querySelectorAll<HTMLElement>('[data-cancelghost]')
     .forEach((el) => el.addEventListener('click', () => cancelGhost(BigInt(el.dataset.cancelghost!))));
 
+  app.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) =>
+    el.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      S.langMenu = false;
+      await setLang(el.dataset.lang as Lang);
+      Home.reset();
+      Start.reset();
+      render();
+    }),
+  );
+  app
+    .querySelectorAll<HTMLElement>('[data-guide]')
+    .forEach((el) => el.addEventListener('click', () => spotlight(document.querySelector(el.dataset.guide!))));
+
   Launch.bind(app);
   Pay.bind(app);
   bindDocs(app);
@@ -1404,18 +1541,27 @@ function bind() {
 
 const routeFromHash = (): TrackId => trackById(location.hash.slice(1).split('?')[0])?.id ?? S.track;
 const docsFromHash = () => location.hash === '#docs';
+const startFromHash = () => location.hash === '#start';
+const homeFromHash = () => !location.hash || location.hash === '#' || location.hash === '#home';
 
 async function boot() {
+  await ready;
+  initFx();
   S.docs = docsFromHash();
-  S.track = S.docs ? 'swap' : routeFromHash();
+  S.home = homeFromHash();
+  S.start = startFromHash();
+  S.track = S.docs || S.home || S.start ? 'swap' : routeFromHash();
+  if (S.home) intro();
   window.addEventListener('hashchange', () => {
     S.docs = docsFromHash();
+    S.home = homeFromHash();
+    S.start = startFromHash();
     S.track = routeFromHash();
     S.menu = false;
     S.nav = false;
     render();
     window.scrollTo({ top: 0 });
-    if (!S.docs && S.track === 'launch') refresh().catch(() => {});
+    if (inModule() && S.track === 'launch') refresh().catch(() => {});
     if (onPay()) Pay.enter();
   });
   render();
@@ -1438,10 +1584,15 @@ async function boot() {
       S.menu = false;
       render();
     }
+    if (S.langMenu && !(e.target as HTMLElement).closest('.lang-wrap')) {
+      S.langMenu = false;
+      render();
+    }
   });
   document.addEventListener('keydown', (e) => {
-    if (S.menu && e.key === 'Escape') {
+    if ((S.menu || S.langMenu) && e.key === 'Escape') {
       S.menu = false;
+      S.langMenu = false;
       render();
     }
   });
@@ -1449,7 +1600,7 @@ async function boot() {
   setInterval(() => {
     S.now = Math.floor(Date.now() / 1000);
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
-    if (!S.docs && S.track === 'launch') Launch.tick();
+    if (inModule() && S.track === 'launch') Launch.tick();
     const el = document.querySelector('.card[aria-live] .stamp');
     if (el && !S.busy) {
       const { secsLeft, ready } = batchCountdown();

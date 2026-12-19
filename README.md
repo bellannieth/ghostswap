@@ -20,8 +20,12 @@ work until the real flow ships.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
   The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
-- **English and 中文**: switch in the header. Chinese is picked automatically for Chinese-language browsers, and
-  `npm run i18n:check` (run in CI) fails if any string is missing a translation.
+- **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
+  The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
+  (run in CI) fails if any string is missing from any language.
+- **Learn by doing**: the home page shows what a public chain reveals next to what Ghost Agent seals, walks through one
+  order step by step as you scroll, and **Get started** sets you up one question at a time. Every step ticks off from
+  real wallet state, never from a simulation. Motion is off for visitors who ask for reduced motion.
 
 ## Contracts
 
