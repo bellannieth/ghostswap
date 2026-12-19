@@ -1,6 +1,6 @@
-// Fails if any t('…') string in the web app has no Chinese translation, or if a translation
-// drops a {placeholder} the English text uses.
-import { readFileSync } from 'node:fs';
+// Fails if any t('…') string in the web app is missing from a language file in web/src/locales,
+// or if a translation drops a {placeholder} the English text uses.
+import { readFileSync, readdirSync } from 'node:fs';
 
 const src = [
   'web/src/main.ts',
@@ -11,14 +11,17 @@ const src = [
   'web/src/raise.ts',
   'web/src/permits.ts',
   'web/src/pay.ts',
+  'web/src/home.ts',
+  'web/src/start.ts',
 ]
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n');
-const i18n = readFileSync('web/src/i18n.ts', 'utf8');
-const zhBlock = i18n.slice(i18n.indexOf('export const ZH'));
-
-// Evaluate the dictionary literal (it is plain data).
-const ZH = Function(`return ${zhBlock.slice(zhBlock.indexOf('{'), zhBlock.lastIndexOf('}') + 1)}`)();
+const dir = 'web/src/locales';
+const locales = Object.fromEntries(
+  readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => [f.replace('.json', ''), JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'))]),
+);
 
 const keys = new Set();
 // t('...') / t("...") with the first argument a single string literal, possibly on the next line.
@@ -42,12 +45,15 @@ const ph = (s) =>
     .map((m) => m[1])
     .sort()
     .join(',');
-const missing = [...keys].filter((k) => !(k in ZH));
-const broken = [...keys].filter((k) => k in ZH && ph(k) !== ph(ZH[k]));
-const unused = Object.keys(ZH).filter((k) => !keys.has(k));
-
-for (const k of missing) console.error(`missing zh: ${JSON.stringify(k)}`);
-for (const k of broken) console.error(`placeholder mismatch: ${JSON.stringify(k)}`);
-for (const k of unused) console.warn(`unused zh: ${JSON.stringify(k)}`);
-console.log(`${keys.size} strings, ${missing.length} missing, ${broken.length} placeholder mismatches`);
-if (missing.length || broken.length) process.exit(1);
+let bad = 0;
+for (const [l, D] of Object.entries(locales)) {
+  const missing = [...keys].filter((k) => !(k in D));
+  const broken = [...keys].filter((k) => k in D && ph(k) !== ph(D[k]));
+  const unused = Object.keys(D).filter((k) => !keys.has(k));
+  for (const k of missing) console.error(`missing ${l}: ${JSON.stringify(k)}`);
+  for (const k of broken) console.error(`placeholder mismatch ${l}: ${JSON.stringify(k)}`);
+  for (const k of unused) console.warn(`unused ${l}: ${JSON.stringify(k)}`);
+  console.log(`${l}: ${keys.size} strings, ${missing.length} missing, ${broken.length} placeholder mismatches`);
+  bad += missing.length + broken.length;
+}
+if (bad) process.exit(1);
