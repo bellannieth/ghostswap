@@ -8,9 +8,10 @@ who can see what, and where its limits are.
 - [3. Ghost Swap: sealed-batch swaps and hidden stop-losses](#3-ghost-swap-sealed-batch-swaps-and-hidden-stop-losses)
 - [4. Ghost Launch: fair launches with sealed bids](#4-ghost-launch-fair-launches-with-sealed-bids)
 - [5. Ghost Pay: private payments with AnomaPay](#5-ghost-pay-private-payments-with-anomapay)
-- [6. Ghost Route: the app's traffic through the Nym mixnet](#6-ghost-route-the-apps-traffic-through-the-nym-mixnet)
-- [7. Security considerations](#7-security-considerations)
-- [8. Path to mainnet](#8-path-to-mainnet)
+- [6. Ghost Raise: sealed contributions for a Flap Pool Launch](#6-ghost-raise-sealed-contributions-for-a-flap-pool-launch)
+- [7. Ghost Route: the app's traffic through the Nym mixnet](#7-ghost-route-the-apps-traffic-through-the-nym-mixnet)
+- [8. Security considerations](#8-security-considerations)
+- [9. Path to mainnet](#9-path-to-mainnet)
 
 ## 1. Overview
 
@@ -19,13 +20,13 @@ hunted, a large bid in a token launch can be copied or front-run, and a payment 
 
 Ghost Agent is one app with several modules. Each removes one of these leaks:
 
-| Module       | Leak it removes                                 | Technology | Status              |
-| ------------ | ----------------------------------------------- | ---------- | ------------------- |
-| Ghost Swap   | Order size, direction and stop prices           | Zama FHE   | Live on BSC Testnet |
-| Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE   | Live on BSC Testnet |
-| Ghost Pay    | Who paid whom, and how much                     | AnomaPay   | Live on BNB Chain   |
-| Ghost Route  | The user's IP address and network metadata      | Nym        | Live in the browser |
-| Ghost Raise  | Individual contributions to a fundraising vault | Flap       | Building            |
+| Module       | Leak it removes                               | Technology  | Status               |
+| ------------ | --------------------------------------------- | ----------- | -------------------- |
+| Ghost Swap   | Order size, direction and stop prices         | Zama FHE    | Live on BSC Testnet  |
+| Ghost Launch | Bid sizes and allocations in a token launch   | Zama FHE    | Live on BSC Testnet  |
+| Ghost Pay    | Who paid whom, and how much                   | AnomaPay    | Live on BNB Chain    |
+| Ghost Route  | The user's IP address and network metadata    | Nym         | Live in the browser  |
+| Ghost Raise  | Individual contributions to a Flap pool raise | Zama + Flap | Built; awaiting Flap |
 
 Each module states plainly what stays public. Privacy that is overstated is worse than none, because users act on it.
 
@@ -243,15 +244,79 @@ No Ghost Agent contract or server sits in between.
   two-signature unlock, address validation, the approve, Permit2 and submit flow, status tracking, request links on a
   phone, and the region-block message.
 
-## 6. Ghost Route: the app's traffic through the Nym mixnet
+## 6. Ghost Raise: sealed contributions for a Flap Pool Launch
 
 ### 6.1 Problem
+
+Flap's Pool Launch lets a project raise its own starting liquidity before a token trades: a "Launcher" contract
+collects contributions, then calls Flap's Portal, which creates the token and seeds its pool in one transaction. In a
+public raise every contribution is visible as it happens, so whales can be watched and copied, and the last
+contributors can size their entry against everyone else's.
+
+### 6.2 Mechanism
+
+Ghost Raise applies Ghost Launch's sealed-bid rules to a Flap Launcher. Three contracts work together:
+
+- **`GhostBNB.sol`**: confidential wrapped BNB (gwBNB). Wrapping native tBNB is public, but it is one shared pool, so a
+  deposit says nothing about which raise it is for or how much goes in. Balances and transfers are encrypted.
+  Unwrapping is two steps: request an amount, then finish with a KMS proof that the encrypted balance covered it.
+- **`GhostRaiseFactory.sol`**: a Flap Launcher factory, built on Flap's `LauncherFactoryBase` (copied in
+  `contracts/flap/`). Creators call Flap's Portal, `newLauncher(factory, abi.encode(RaiseConfig))`, and the factory
+  deploys one `GhostRaise` per raise.
+- **`GhostRaise.sol`**: the Launcher.
+
+1. **Create.** The creator picks a name, symbol, soft cap, wallet cap, duration, the share of supply that goes into the
+   pool, and an optional public creator share. The page mines a salt so the token address ends in `7777`, as Flap
+   requires, and the Launcher locks it on the Portal.
+2. **Sealed contributions.** Contributors move encrypted gwBNB amounts into the raise. Each wallet's total is capped
+   under encryption and the excess is refunded at once, always, so a capped contribution looks like any other.
+3. **One public number.** After the deadline anyone can close the raise. With fewer than 3 contributors it fails and
+   nothing is decrypted. Otherwise only the total is made publicly decryptable and `finalize` checks the KMS proof.
+4. **Hand-off to Flap.** Over the soft cap, the raise asks GhostBNB to unwrap exactly the total. `launch` finishes that
+   unwrap with its proof and, in the same transaction, calls `Portal.launchTaxTokenV2` with the whole raise as the
+   pool's BNB side and `poolBps` of a 1,000,000,000 supply as its token side. Flap burns the LP. The rest of the supply
+   comes back to the raise through Flap's distribution callback, minus the creator's public share.
+5. **Encrypted allocations.** Each contributor's share, `contribution × contributors' supply ÷ total`, is computed under
+   encryption. Flap's token is a plain ERC-20, so taking tokens out is public: a contributor requests an amount, the
+   contract checks it against the encrypted allocation, and pays it once the check is decrypted. Contributors can take
+   their tokens in several parts, so the exact allocation never has to appear in one transfer.
+6. **Refunds.** Below the soft cap, with too few contributors, or if Flap does not accept the launch within 3 days of
+   the total being known, every contributor is refunded in encrypted gwBNB.
+
+### 6.3 What stays private
+
+| Value                                  | Who can see it                                               |
+| -------------------------------------- | ------------------------------------------------------------ |
+| Each contribution                      | Only the contributor                                         |
+| Whether a contribution hit the cap     | Only the contributor                                         |
+| Each token allocation                  | Only the contributor, until they take tokens out             |
+| Total raised, pool size, opening price | Everyone, once the raise has closed, with a KMS-signed proof |
+| Who contributed, and how many wallets  | Everyone                                                     |
+| Wraps, unwraps and token claims        | Everyone: these amounts are public                           |
+
+### 6.4 Threat model and limits
+
+- **Flap must enable the factory.** On BNB Chain and BNB Testnet, Flap's Portal only lets Launchers from a factory it
+  has reviewed and enabled launch tokens. Until Flap enables `GhostRaiseFactory`, a raise can collect and close but its
+  launch is refused, and it ends in refunds after the 3-day window.
+- **Creation floor.** Flap refuses a pool worth less than about $750 × supply ÷ pool tokens (about $1,500 at 50% in the
+  pool), priced with Flap's own quote price. A raise below that cannot launch.
+- **Wrapping is a hint.** A wallet that wraps exactly 0.4 tBNB and then contributes suggests its contribution. Wrap
+  ahead of time, or more than you give.
+- **Claims are public.** Taking out all tokens at once reveals the allocation, and with it the contribution.
+- **Small anonymity sets and Sybils**, as in Ghost Launch.
+- **Tested against a mock Portal.** `test/GhostRaise.ts` runs the whole flow against `MockFlapPortal`, which enforces
+  the Portal rules Ghost Raise depends on. It has not run against Flap's live Portal.
+
+## 7. Ghost Route: the app's traffic through the Nym mixnet
+
+### 7.1 Problem
 
 Encrypting amounts hides what a user does, not who does it. Every RPC call, relayer request and AnomaPay request leaves
 the browser from the user's IP address. An RPC provider sees that one address read a pool, asked for a decryption permit
 and then sent a transaction, and can link the wallet to a home or office connection.
 
-### 6.2 Mechanism
+### 7.2 Mechanism
 
 Ghost Route uses [mix-fetch](https://nym.com/docs/developers/mix-fetch) (`@nymproject/mix-fetch`, Apache-2.0), Nym's
 drop-in `fetch` over the Nym mixnet. Requests are wrapped in Sphinx packets, mixed through three layers of nodes with
@@ -271,7 +336,7 @@ from the browser, so the exit cannot read the request.
 3. **Cost.** The Nym client (about 18 MB, 6.4 MB compressed) loads only when routing is on. Through the mixnet, RPC
    timeouts rise from 10 to 60 seconds and calls made together are sent as one JSON-RPC batch.
 
-### 6.3 The routing report
+### 7.3 The routing report
 
 The Ghost Route page lists every flow the page opened: its host, channel, and how many requests went through the mixnet,
 went direct, were blocked or failed, with mixnet latency. The report button measures, in the user's own browser:
@@ -283,7 +348,7 @@ went direct, were blocked or failed, with mixnet latency. The report button meas
 Strict mode skips the direct half, because it would show the user's address. The report can be copied as Markdown or
 downloaded as JSON.
 
-### 6.4 What it does not cover
+### 7.4 What it does not cover
 
 - **The page and its fonts** load from the site and Google Fonts before any script runs.
 - **Transactions.** A transaction the user signs is broadcast by the wallet through the wallet's own RPC, which no
@@ -295,9 +360,10 @@ downloaded as JSON.
 - **Timing.** One user's requests still arrive in a pattern; the mixnet's delays and cover traffic blur it but do not
   remove it.
 
-## 7. Security considerations
+## 8. Security considerations
 
-- **No admin powers** in the pool or the launchpad. The pool owner can only call `initialize`, once. The test tokens
+- **No admin powers** in the pool, the launchpad or Ghost Raise. Raises are immutable; the factory's only privileged
+  function is Flap's Guardian-only upgrade hook, which always reverts. The pool owner can only call `initialize`, once. The test tokens
   have a minter, used once to seed the pool, and launch tokens can be minted only by the launchpad, once, on success.
 - **Permissionless, verified settlement.** Anyone can close and settle a batch or finalize a launch; the KMS proof
   check makes a wrong result impossible.
@@ -311,7 +377,7 @@ downloaded as JSON.
 - **One signature, one account.** The Ghost Pay unlock message names the site and the wallet. Signing it elsewhere
   would let that site open the account, and the unlock screen says so.
 
-## 8. Path to mainnet
+## 9. Path to mainnet
 
 Ghost Pay is already on mainnet. For the FHE modules:
 

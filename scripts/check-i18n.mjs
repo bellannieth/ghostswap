@@ -8,6 +8,8 @@ const src = [
   'web/src/wallets.ts',
   'web/src/tracks.ts',
   'web/src/launch.ts',
+  'web/src/raise.ts',
+  'web/src/permits.ts',
   'web/src/pay.ts',
   'web/src/home.ts',
   'web/src/start.ts',
