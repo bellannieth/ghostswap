@@ -31,9 +31,13 @@ export function createPermits(ctx: PermitCtx) {
       if (raw) {
         const p = JSON.parse(raw) as Permit;
         if (p.expires * 1000 > Date.now()) {
+          const keyPair = await fhe.parseTransportKeyPair(p.keyPair as never);
           const parsed = {
-            keyPair: await fhe.parseTransportKeyPair(p.keyPair as never),
-            permit: await fhe.parseSignedDecryptionPermit(p.permit as never),
+            keyPair,
+            permit: await fhe.parseSignedDecryptionPermit({
+              serializedPermit: p.permit,
+              transportKeyPair: keyPair,
+            } as never),
             expires: p.expires,
           };
           permits.set(key, parsed);

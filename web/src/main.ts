@@ -849,21 +849,28 @@ const cancelGhost = (id: bigint) =>
 
 // ================================================================ private view (user decryption)
 
-type Permit = { keyPair: unknown; permit: unknown; expires: number };
+/** `contracts`: the lowercase addresses this signature lets the owner read. */
+type Permit = { keyPair: unknown; permit: unknown; expires: number; contracts: string[] };
 let permit: Permit | undefined;
+/** The SDK accepts at most 10 contracts in one decryption signature. */
+const MAX_PERMIT_CONTRACTS = 10;
+const swapContracts = () => [pool(), tok(0), tok(1)].map((a) => a.toLowerCase());
 const permitKey = () => `ghostswap:permit:${CHAIN_ID}:${S.dep?.pool}:${S.account?.toLowerCase()}`;
 
 async function loadPermit() {
   try {
     const raw = localStorage.getItem(permitKey());
     if (!raw) return;
-    const p = JSON.parse(raw) as { keyPair: unknown; permit: unknown; expires: number };
+    const p = JSON.parse(raw) as { keyPair: unknown; permit: unknown; expires: number; contracts?: string[] };
     if (p.expires * 1000 < Date.now()) return;
     const fhe = await getFhevm(S.dep!);
+    const keyPair = await fhe.parseTransportKeyPair(p.keyPair as never);
     permit = {
-      keyPair: await fhe.parseTransportKeyPair(p.keyPair as never),
-      permit: await fhe.parseSignedDecryptionPermit(p.permit as never),
+      keyPair,
+      permit: await fhe.parseSignedDecryptionPermit({ serializedPermit: p.permit, transportKeyPair: keyPair } as never),
       expires: p.expires,
+      // Permits saved before this field existed covered the pool and its two tokens.
+      contracts: p.contracts ?? swapContracts(),
     };
     render();
   } catch {
@@ -871,27 +878,38 @@ async function loadPermit() {
   }
 }
 
-async function unlock(): Promise<boolean> {
-  if (permit) return true;
+/** One signature for the pool, its tokens and any `extra` contracts (your Launch tokens). Signs again only when something new is needed. */
+async function unlock(extra: Address[] = []): Promise<boolean> {
+  const need = [...new Set([...swapContracts(), ...extra.map((a) => a.toLowerCase())])];
+  if (permit && permit.expires * 1000 > Date.now() && need.every((c) => permit!.contracts.includes(c))) return true;
+  // About to ask for a signature: cover the Launch tokens you hold too, so the wallet panel needs no second one.
+  try {
+    await Launch.refreshHoldings();
+  } catch {
+    /* holdings are optional here */
+  }
+  const held = Launch.holdings().map((h) => h.token.toLowerCase());
+  const want = [...new Set([...need, ...held])].slice(0, MAX_PERMIT_CONTRACTS);
   const fhe = await getFhevm(S.dep!);
   const keyPair = await fhe.generateTransportKeyPair();
   const start = Math.floor(Date.now() / 1000) - 60;
   const duration = 7 * 86400;
   toast(t('Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.'));
   const signed = await fhe.signDecryptionPermit({
-    contractAddresses: [pool(), tok(0), tok(1)],
+    contractAddresses: want as Address[],
     startTimestamp: start,
     durationSeconds: duration,
     signerAddress: S.account!,
     signer: S.wallet!,
     transportKeyPair: keyPair,
   });
-  permit = { keyPair, permit: signed, expires: start + duration };
+  permit = { keyPair, permit: signed, expires: start + duration, contracts: want };
   try {
     const store = {
       keyPair: await fhe.serializeTransportKeyPair({ transportKeyPair: keyPair }),
       permit: await fhe.serializeSignedDecryptionPermit({ signedPermit: signed }),
       expires: permit.expires,
+      contracts: want,
     };
     localStorage.setItem(
       permitKey(),
@@ -903,10 +921,10 @@ async function unlock(): Promise<boolean> {
   return true;
 }
 
-async function reveal(groups: { contract: Address; handles: Hex[] }[]) {
+async function reveal(groups: { contract: Address; handles: Hex[] }[], extra: Address[] = []) {
   await busy('reveal', async () => {
     try {
-      await unlock();
+      await unlock(extra);
       const fhe = await getFhevm(S.dep!);
       for (const g of groups) {
         const hs = [...new Set(g.handles.filter((h) => !isZero(h) && !S.revealed.has(h)))];
@@ -929,20 +947,31 @@ async function reveal(groups: { contract: Address; handles: Hex[] }[]) {
   });
 }
 
-function revealAll() {
+function swapGroups() {
   const orderHandles = S.myOrders.flatMap((o) => [o.amount0, o.amount1]);
   const ghostHandles = S.myGhosts.flatMap((g) => [g.remaining0, g.remaining1, g.trigger, g.above]);
-  return reveal([
+  return [
     { contract: tok(0), handles: [S.bal0] },
     { contract: tok(1), handles: [S.bal1] },
     { contract: pool(), handles: [...orderHandles, ...ghostHandles] },
-  ]);
+  ];
 }
 
-/** The wallet panel's eye: swap balances and orders, then any Launch tokens you hold. */
+function revealAll() {
+  return reveal(swapGroups());
+}
+
+/** The wallet panel's eye: swap balances, orders and your Launch tokens, under one signature. */
 async function revealWallet() {
-  await revealAll();
-  if (!Launch.holdings().length) return;
+  const held = Launch.holdings();
+  const room = MAX_PERMIT_CONTRACTS - swapContracts().length;
+  const covered = held.slice(0, room);
+  await reveal(
+    [...swapGroups(), ...covered.map((h) => ({ contract: h.token, handles: [h.handle] }))],
+    covered.map((h) => h.token),
+  );
+  // More tokens than one signature can cover: the rest get a second one.
+  if (held.length <= room) return;
   await busy('dreveal', async () => {
     try {
       await Launch.revealHoldings();
