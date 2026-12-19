@@ -653,5 +653,6 @@
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "이번 입금 전용 승인: Permit2가 정확히 {a} {s}만 옮길 수 있으며, 그 이상은 안 됩니다.",
   "Binance Wallet works best: open this page in its browser.": "Binance Wallet을 권장합니다: 지갑 안의 브라우저에서 이 페이지를 여세요.",
   "Your wallet switched to {a}. Reloading with that account.": "지갑이 {a}(으)로 전환되었습니다. 그 계정으로 다시 불러옵니다.",
-  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "지갑이 이 계정으로 이 사이트를 승인하지 않았습니다. 지갑을 열어 이 사이트를 연결한 뒤 다시 시도하세요."
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "지갑이 이 계정으로 이 사이트를 승인하지 않았습니다. 지갑을 열어 이 사이트를 연결한 뒤 다시 시도하세요.",
+  "Loading orders…": "주문을 불러오는 중…"
 }

@@ -653,5 +653,6 @@
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "Chỉ phê duyệt cho lần nạp này: cho phép Permit2 chuyển đúng {a} {s}, không hơn.",
   "Binance Wallet works best: open this page in its browser.": "Binance Wallet hoạt động tốt nhất: mở trang này trong trình duyệt của ví.",
   "Your wallet switched to {a}. Reloading with that account.": "Ví của bạn đã chuyển sang {a}. Đang tải lại với tài khoản đó.",
-  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "Ví của bạn chưa cho phép trang này dùng tài khoản này. Mở ví, kết nối trang này rồi thử lại."
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "Ví của bạn chưa cho phép trang này dùng tài khoản này. Mở ví, kết nối trang này rồi thử lại.",
+  "Loading orders…": "Đang tải lệnh…"
 }

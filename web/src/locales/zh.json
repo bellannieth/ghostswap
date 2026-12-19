@@ -653,5 +653,6 @@
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "仅限本次存款的授权：只允许 Permit2 转移 {a} {s}，不会更多。",
   "Binance Wallet works best: open this page in its browser.": "推荐使用 Binance Wallet：在它的内置浏览器中打开本页。",
   "Your wallet switched to {a}. Reloading with that account.": "你的钱包已切换到 {a}，正在用该账户重新加载。",
-  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "你的钱包尚未授权本站使用此账户。请打开钱包，连接本站后重试。"
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "你的钱包尚未授权本站使用此账户。请打开钱包，连接本站后重试。",
+  "Loading orders…": "正在加载订单…"
 }

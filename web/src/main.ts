@@ -286,42 +286,95 @@ async function refresh() {
   S.pending = batches.filter((b) => b.batch.state === 1);
   S.recent = batches.filter((b) => b.batch.state === 2).slice(0, 4);
 
-  await Promise.all([refreshFeed(), refreshMine()]);
-  S.loaded = true;
-  if (S.track === 'launch') await Launch.refresh();
-  if (S.track === 'raise') await Raise.refresh();
+  // Launch and Raise read their own contracts: a slow or failing order-history scan must not hold them up.
+  const swapData = Promise.all([refreshFeed(), refreshMine()]).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  if (S.track === 'launch' || S.track === 'raise') {
+    await (S.track === 'launch' ? Launch.refresh() : Raise.refresh());
+    render(); // show the module now, while the order history may still be loading
+  }
+  const swapError = await swapData;
+  // "Loaded" gates the no-gas and no-tokens hints, so it only turns on once balances actually loaded.
+  if (swapError === undefined) S.loaded = true;
   render();
+  if (swapError !== undefined) {
+    if (S.track !== 'launch' && S.track !== 'raise') throw swapError;
+    console.warn('Order history not refreshed', swapError);
+  }
 }
 
 // Order events, scanned in chunks (public RPCs cap the block range of a log query).
 let scannedTo = -1n;
+// Nodes differ in how many blocks one log query may cover. Start large; halve whenever a node says the range is too big.
+const LOG_STEP_KEY = 'ghostagent:logstep';
+let logStep = IS_LOCAL ? 100_000n : 4_000n;
+try {
+  const saved = BigInt(localStorage.getItem(LOG_STEP_KEY) ?? '0');
+  if (!IS_LOCAL && saved >= 50n && saved < logStep) logStep = saved; // a size that worked here before
+} catch {
+  /* storage unavailable or not a number */
+}
+const MIN_LOG_STEP = 50n;
+const LOG_PAGES_AT_ONCE = 3;
+/** True once the order history has been read up to the chain head at least once. */
+let historyReady = false;
+const rangeTooBig = (e: unknown) =>
+  /exceed|limit|range|too many|too large|max(imum)? (block|results)/i.test(
+    `${(e as { details?: string }).details ?? ''} ${(e as Error)?.message ?? ''}`,
+  );
 const orderEvents: { orderId: bigint; trader: Address; batchId: bigint; ghostId: bigint; block: bigint }[] = [];
 const ghostEvents: { ghostId: bigint; trader: Address }[] = [];
 
 async function scanEvents() {
   const head = await publicClient.getBlockNumber();
   let from = scannedTo < 0n ? BigInt(S.dep!.startBlock) : scannedTo + 1n;
-  const STEP = IS_LOCAL ? 100_000n : 4_000n;
   const placed = getAbiItem({ abi: GhostPoolAbi, name: 'OrderPlaced' });
   const ghostPlaced = getAbiItem({ abi: GhostPoolAbi, name: 'GhostPlaced' });
   while (from <= head) {
-    const to = from + STEP - 1n > head ? head : from + STEP - 1n;
-    const [a, b] = await Promise.all([
-      publicClient.getLogs({ address: pool(), event: placed, fromBlock: from, toBlock: to }),
-      publicClient.getLogs({ address: pool(), event: ghostPlaced, fromBlock: from, toBlock: to }),
-    ]);
-    for (const l of a)
-      orderEvents.push({
-        orderId: l.args.orderId!,
-        trader: l.args.trader!,
-        batchId: l.args.batchId!,
-        ghostId: l.args.ghostId!,
-        block: l.blockNumber!,
-      });
-    for (const l of b) ghostEvents.push({ ghostId: l.args.ghostId!, trader: l.args.trader! });
-    scannedTo = to;
-    from = to + 1n;
+    // A few pages at a time: fast enough for long histories without hammering a public node.
+    const ranges: [bigint, bigint][] = [];
+    for (let f = from; f <= head && ranges.length < LOG_PAGES_AT_ONCE;) {
+      const to = f + logStep - 1n > head ? head : f + logStep - 1n;
+      ranges.push([f, to]);
+      f = to + 1n;
+    }
+    let pages;
+    try {
+      pages = await Promise.all(
+        ranges.map(([fromBlock, toBlock]) =>
+          Promise.all([
+            publicClient.getLogs({ address: pool(), event: placed, fromBlock, toBlock }),
+            publicClient.getLogs({ address: pool(), event: ghostPlaced, fromBlock, toBlock }),
+          ]),
+        ),
+      );
+    } catch (e) {
+      if (!rangeTooBig(e) || logStep <= MIN_LOG_STEP) throw e;
+      logStep /= 2n; // retry the same blocks in smaller queries
+      try {
+        localStorage.setItem(LOG_STEP_KEY, logStep.toString());
+      } catch {
+        /* storage unavailable */
+      }
+      continue;
+    }
+    for (const [a, b] of pages) {
+      for (const l of a)
+        orderEvents.push({
+          orderId: l.args.orderId!,
+          trader: l.args.trader!,
+          batchId: l.args.batchId!,
+          ghostId: l.args.ghostId!,
+          block: l.blockNumber!,
+        });
+      for (const l of b) ghostEvents.push({ ghostId: l.args.ghostId!, trader: l.args.trader! });
+    }
+    scannedTo = ranges[ranges.length - 1][1];
+    from = scannedTo + 1n;
   }
+  historyReady = true;
 }
 
 async function getOrders(ids: bigint[]): Promise<Order[]> {
@@ -1398,7 +1451,9 @@ function ledgerCard() {
     ${
       rows
         ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>${t('Order')}</th><th class="hide-sm">${t('Trader')}</th><th>${t('Type')}</th><th>${t('gBNB in')}</th><th>${t('gUSD in')}</th><th class="hide-sm">${t('Batch')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : `<p class="empty">${t('No orders yet. Be the first: everyone will see a gold bar.')}</p>`
+        : historyReady
+          ? `<p class="empty">${t('No orders yet. Be the first: everyone will see a gold bar.')}</p>`
+          : `<p class="empty">${t('Loading orders…')}</p>`
     }
     ${settled}
   </section>`;
@@ -1458,7 +1513,7 @@ function myCard() {
         : ''
     }</span></h2>
     ${ghosts ? `<div class="list" style="margin-bottom:10px">${ghosts}</div>` : ''}
-    <div class="list">${orders || `<p class="empty">${t('No orders yet.')}</p>`}</div>
+    <div class="list">${orders || `<p class="empty">${historyReady ? t('No orders yet.') : t('Loading orders…')}</p>`}</div>
     ${S.myOrders.length || S.myGhosts.length ? `<p class="hint">${t('Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.')}</p>` : ''}
   </section>`;
 }
