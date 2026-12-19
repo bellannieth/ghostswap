@@ -1,6 +1,10 @@
-# Publishes the source of the live BSC Testnet contracts on BscScan, so wallets and explorers can read them.
+# Publishes the source of the live BSC Testnet (chain 97) contracts on BscScan, so wallets and explorers can read them.
 # Run it from the Actions tab. It needs one repository secret: ETHERSCAN_API_KEY (an Etherscan API v2 key covers BscScan).
 # Verification only reads code: the deployer key below is generated fresh, holds nothing and signs nothing.
+#
+# Each job checks out the exact commit its contracts were deployed from (full SHA: actions/checkout cannot resolve a
+# short SHA) and compiles it before verifying: `hardhat verify` does not compile, it only matches existing artifacts.
+# Constructor arguments are the ones decoded from each contract's creation transaction, listed next to it.
 name: Verify contracts
 
 on:
@@ -11,22 +15,30 @@ permissions:
 
 jobs:
   verify:
+    name: verify (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Ghost Launch and its pool factory, deployed from the current source.
-          - ref: main
+          # Ghost Launch and its pool factory: deployed by scripts/deploy-launch.ts at the PR 2 merge.
+          - name: launch
+            ref: 4672eeabcb346dc3d786faf1dbd976439555968f
             contracts: |
-              0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548
-              0x6554f96a0d42a1b5234700f7acd3f135f98521b7 0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e 0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548 60
-          # The Ghost Swap pool and its two tokens, deployed from the first release's source.
-          - ref: 98badc4
+              # creation tx 0x64f0b8b329d572796da925ce01cce584ce522ae4a56d1c79b77e27adea215e10, no constructor arguments
+              0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548 contracts/GhostPoolFactory.sol:GhostPoolFactory
+              # creation tx 0xbbf1b1a5b3496b538c61ae81c38b6a3a97a21c3c5b9dffba8c1c49c04b714b3e: quote (gUSD), pool factory, batch seconds
+              0x6554f96a0d42a1b5234700f7acd3f135f98521b7 contracts/GhostLaunch.sol:GhostLaunch 0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e 0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548 60
+          # The Ghost Swap pool and its two tokens: deployed by scripts/deploy.ts at the first release.
+          - name: swap
+            ref: 98badc4be47797d8d32511a15439bee4d970733d
             contracts: |
-              0x06f9117DE4E1D62205FD9cfD6431Fcdc986aC214 "Ghost BNB" gBNB 10000000
-              0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e "Ghost USD" gUSD 6000000000
-              0x846638E6FF01cDc447844507Dc9fb00A61d02B5d 0x06f9117DE4E1D62205FD9cfD6431Fcdc986aC214 0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e 60
+              # creation tx 0xa797a511c9bf5ce1664d9475f62cebbb8143076c0f51808cc6e4ae54c14d98b9: name, symbol, faucet amount
+              0x06f9117DE4E1D62205FD9cfD6431Fcdc986aC214 contracts/GhostToken.sol:GhostToken "Ghost BNB" gBNB 10000000
+              # creation tx 0x1a76b9cafe8ba5698870ffe12c0195e654a9c24b144c5d808fe965caf76faa34: name, symbol, faucet amount
+              0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e contracts/GhostToken.sol:GhostToken "Ghost USD" gUSD 6000000000
+              # creation tx 0x89d9e5e8f337101a0f85cb202a5b9bb30422b94a044cfe8721c4393955ad7ec3: token0, token1, batch seconds
+              0x846638E6FF01cDc447844507Dc9fb00A61d02B5d contracts/GhostPool.sol:GhostPool 0x06f9117DE4E1D62205FD9cfD6431Fcdc986aC214 0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -37,19 +49,28 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci
+      # hardhat verify uses the "production" build profile by default, so build that profile.
+      - run: npx hardhat build --build-profile production
       - name: Verify on BscScan
         env:
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
           BSC_TESTNET_RPC_URL: https://bsc-testnet-rpc.publicnode.com
           CONTRACTS: ${{ matrix.contracts }}
         run: |
+          if [ -z "$ETHERSCAN_API_KEY" ]; then
+            echo "::error::Add the ETHERSCAN_API_KEY repository secret first."
+            exit 1
+          fi
           export DEPLOYER_PRIVATE_KEY=0x$(openssl rand -hex 32)
           failed=0
           while IFS= read -r line; do
-            [ -z "$line" ] && continue
+            case "$line" in '' | '#'*) continue ;; esac
             eval "set -- $line"
-            echo "::group::$1"
-            npx hardhat --network bscTestnet verify etherscan "$@" || failed=1
+            address=$1
+            contract=$2
+            shift 2
+            echo "::group::$contract at $address"
+            npx hardhat --network bscTestnet verify etherscan --contract "$contract" "$address" "$@" || failed=1
             echo "::endgroup::"
           done <<< "$CONTRACTS"
           exit $failed
