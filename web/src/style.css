@@ -3137,3 +3137,15 @@ header.top {
 .route-table td.num {
   white-space: nowrap;
 }
+
+/* "No wallet found": the Binance Wallet hint with its logo */
+.nw-bin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.nw-bin img {
+  flex: none;
+  border-radius: 7px;
+}

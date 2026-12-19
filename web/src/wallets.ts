@@ -59,6 +59,9 @@ const OTHERS = [
   },
 ] as const;
 
+/** The Binance Wallet logo, served from this site. */
+export const BINANCE_ICON = '/wallets/binance.png';
+
 let binanceQr: EIP1193Provider | undefined;
 
 /** Binance's official connector: shows a QR code for the Binance app (or a deep link on phones). */
@@ -102,7 +105,7 @@ export function walletOptions(): WalletOption[] {
   const binance: WalletOption = {
     id: 'binance',
     name: 'Binance Wallet',
-    icon: bin6963?.info.icon,
+    icon: BINANCE_ICON,
     mono: { letter: 'B', bg: '#f0b90b', fg: '#181a20' },
     recommended: true,
     note: '',

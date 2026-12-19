@@ -5,5 +5,6 @@
   "token1": "0xea57E3C5604ec7548549aAF7774F76cB9aCDab3e",
   "startBlock": 149255296,
   "batchSeconds": 60,
-  "launchpad": "0x4a4664544dd161341049b734c6ca709ed3a923e7"
+  "launchpad": "0x6554f96a0d42a1b5234700f7acd3f135f98521b7",
+  "poolFactory": "0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548"
 }

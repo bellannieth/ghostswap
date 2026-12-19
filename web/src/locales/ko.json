@@ -303,7 +303,6 @@
   "to {n} people": "{n}명에게",
   "Sent to the AnomaPay prover. Proving takes about a minute.": "AnomaPay 증명기로 보냈습니다. 증명에는 약 1분이 걸립니다.",
   "Your wallet holds only {a} {s}.": "지갑에 {a} {s}만 있습니다.",
-  "One-time approval: lets Permit2 move {s} when you sign a deposit.": "한 번만 승인: 입금에 서명할 때 Permit2가 {s}를 옮길 수 있게 합니다.",
   "Deposit signed. AnomaPay is proving it; this takes about a minute.": "입금에 서명했습니다. AnomaPay가 증명 중이며 약 1분이 걸립니다.",
   "The approval failed on-chain.": "승인이 온체인에서 실패했습니다.",
   "Timed out waiting for the approval. If it confirms, try again.": "승인을 기다리다 시간이 초과되었습니다. 승인이 확인되면 다시 시도하세요.",
@@ -650,5 +649,7 @@
   "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "이 런칭은 판매 가격으로 Ghost Swap 풀을 열었습니다: {tok} {sym}와 {usd} gUSD, 영구 잠금. 풀 {addr} · 현재가 {p} gUSD · 배치 #{b}.",
   "Ghost Swap pool (% of raise)": "Ghost Swap 풀 (모금액의 %)",
   "0 to {max}": "0~{max}",
-  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "성공하면 모금액의 해당 비율과 그에 맞는 신규 토큰으로 판매 가격에 Ghost Swap 풀이 열려, 토큰이 첫 블록부터 밀봉 배치로 거래됩니다. 이 유동성은 잠겨 있어 아무도, 나조차도 꺼낼 수 없습니다."
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "성공하면 모금액의 해당 비율과 그에 맞는 신규 토큰으로 판매 가격에 Ghost Swap 풀이 열려, 토큰이 첫 블록부터 밀봉 배치로 거래됩니다. 이 유동성은 잠겨 있어 아무도, 나조차도 꺼낼 수 없습니다.",
+  "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "이번 입금 전용 승인: Permit2가 정확히 {a} {s}만 옮길 수 있으며, 그 이상은 안 됩니다.",
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet을 권장합니다: 지갑 안의 브라우저에서 이 페이지를 여세요."
 }

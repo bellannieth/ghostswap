@@ -37,7 +37,7 @@ import { bindDocs, docsHtml } from './docs';
 import { createLaunchModule } from './launch';
 import { createRaiseModule } from './raise';
 import { createPayModule } from './pay';
-import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
+import { BINANCE_ICON, type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
 // ================================================================ state
 
@@ -417,7 +417,7 @@ async function connect() {
   if (!options.length) return noWallet();
   document.querySelector('.modal-backdrop')?.remove();
   const icon = (o: WalletOption) =>
-    o.icon && /^data:image\/|^https:\/\//.test(o.icon)
+    o.icon && /^data:image\/|^https:\/\/|^\/wallets\//.test(o.icon)
       ? `<img src="${esc(o.icon)}" alt="" width="32" height="32" />`
       : `<span class="mono-icon" style="background:${o.mono?.bg ?? '#141414'};color:${o.mono?.fg ?? '#fff'}">${esc(o.mono?.letter ?? o.name[0])}</span>`;
   const row = (o: WalletOption, i: number) => {
@@ -532,7 +532,7 @@ async function reconnect() {
 /** No injected wallet: explain how to open the site inside a wallet app, with a one-tap copy. */
 function noWallet() {
   const el = toast(
-    `<b>${t('No wallet found in this browser.')}</b><br>${t(
+    `<b>${t('No wallet found in this browser.')}</b><span class="nw-bin"><img src="${BINANCE_ICON}" alt="" width="28" height="28" /><span>${t('Binance Wallet works best: open this page in its browser.')}</span></span>${t(
       'On a phone, copy this link and open it in the browser inside Binance Wallet, MetaMask or OKX Wallet. On a computer, install a wallet extension.',
     )}<br><button class="btn sm" data-copylink style="margin-top:8px">${t('Copy link')}</button>`,
     'err',

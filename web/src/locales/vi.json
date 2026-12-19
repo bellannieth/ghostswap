@@ -303,7 +303,6 @@
   "to {n} people": "tới {n} người",
   "Sent to the AnomaPay prover. Proving takes about a minute.": "Đã gửi tới bộ chứng minh của AnomaPay. Việc chứng minh mất khoảng một phút.",
   "Your wallet holds only {a} {s}.": "Ví của bạn chỉ có {a} {s}.",
-  "One-time approval: lets Permit2 move {s} when you sign a deposit.": "Phê duyệt một lần: cho phép Permit2 chuyển {s} khi bạn ký một khoản nạp.",
   "Deposit signed. AnomaPay is proving it; this takes about a minute.": "Đã ký khoản nạp. AnomaPay đang chứng minh; việc này mất khoảng một phút.",
   "The approval failed on-chain.": "Phê duyệt thất bại trên chuỗi.",
   "Timed out waiting for the approval. If it confirms, try again.": "Hết thời gian chờ phê duyệt. Nếu nó được xác nhận, hãy thử lại.",
@@ -650,5 +649,7 @@
   "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "Đợt ra mắt này đã mở một pool Ghost Swap theo giá bán: {tok} {sym} và {usd} gUSD, khóa vĩnh viễn. Pool {addr} · giá {p} gUSD · lô #{b}.",
   "Ghost Swap pool (% of raise)": "Pool Ghost Swap (% số tiền huy động)",
   "0 to {max}": "0 đến {max}",
-  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Nếu thành công, phần đó của số tiền huy động cùng lượng token mới tương ứng sẽ mở một pool Ghost Swap theo giá bán, để token của bạn được giao dịch theo lô niêm phong ngay từ block đầu tiên. Thanh khoản này bị khóa: không ai rút được, kể cả bạn."
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Nếu thành công, phần đó của số tiền huy động cùng lượng token mới tương ứng sẽ mở một pool Ghost Swap theo giá bán, để token của bạn được giao dịch theo lô niêm phong ngay từ block đầu tiên. Thanh khoản này bị khóa: không ai rút được, kể cả bạn.",
+  "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "Chỉ phê duyệt cho lần nạp này: cho phép Permit2 chuyển đúng {a} {s}, không hơn.",
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet hoạt động tốt nhất: mở trang này trong trình duyệt của ví."
 }

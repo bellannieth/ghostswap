@@ -303,7 +303,6 @@
   "to {n} people": "至 {n} 人",
   "Sent to the AnomaPay prover. Proving takes about a minute.": "已發送給 AnomaPay 證明者。生成證明約需一分鐘。",
   "Your wallet holds only {a} {s}.": "你的錢包只有 {a} {s}。",
-  "One-time approval: lets Permit2 move {s} when you sign a deposit.": "一次性授權：允許 Permit2 在你簽署存款時轉移 {s}。",
   "Deposit signed. AnomaPay is proving it; this takes about a minute.": "存款已簽名。AnomaPay 正在爲其生成證明，約需一分鐘。",
   "The approval failed on-chain.": "授權在鏈上失敗。",
   "Timed out waiting for the approval. If it confirms, try again.": "等待授權超時。如果之後已確認，請重試。",
@@ -650,5 +649,7 @@
   "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "本次發行已按發售價開設 Ghost Swap 資金池：{tok} {sym} 與 {usd} gUSD，永久鎖定。資金池 {addr} · 現價 {p} gUSD · 批次 #{b}。",
   "Ghost Swap pool (% of raise)": "Ghost Swap 資金池（募集額 %）",
   "0 to {max}": "0 到 {max}",
-  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "發行成功後，這部分募集額與相應數量的新代幣將按發售價開設 Ghost Swap 資金池，讓你的代幣從第一個區塊起就以密封批次交易。這部分流動性被鎖定：任何人都無法取出，包括你自己。"
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "發行成功後，這部分募集額與相應數量的新代幣將按發售價開設 Ghost Swap 資金池，讓你的代幣從第一個區塊起就以密封批次交易。這部分流動性被鎖定：任何人都無法取出，包括你自己。",
+  "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "僅限本次存款的授權：只允許 Permit2 轉移 {a} {s}，不會更多。",
+  "Binance Wallet works best: open this page in its browser.": "推薦使用 Binance Wallet：在它的內建瀏覽器中開啟本頁。"
 }

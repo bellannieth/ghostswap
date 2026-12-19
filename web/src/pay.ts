@@ -14,7 +14,6 @@ import {
   formatUnits,
   hexToBytes,
   isAddress,
-  maxUint256,
   parseUnits,
   sha256,
 } from 'viem';
@@ -675,14 +674,17 @@ export function createPayModule(ctx: PayCtx) {
         const m = await sdk();
         const cfg = P.cfg!;
         await ensureChain(provider, bscMainnet);
-        // 1. Permit2 must be allowed to move this token (one-time, standard for Permit2).
+        // 1. Permit2 must be allowed to move this token. Approve exactly this deposit, never an unlimited amount.
         const { erc20Allowance } = await api<{ erc20Allowance: string }>(
           BACKEND,
           `/tokens/${cfg.network}/${me}/permit2/${token.address}/allowance`,
         );
         if (BigInt(erc20Allowance) < amount) {
           ctx.toast(
-            t('One-time approval: lets Permit2 move {s} when you sign a deposit.', { s: token.symbol }),
+            t('Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.', {
+              a: fmtAmount(amount, token.decimals),
+              s: token.symbol,
+            }),
             '',
             8000,
           );
@@ -703,7 +705,7 @@ export function createPayModule(ctx: PayCtx) {
               },
             ] as const,
             functionName: 'approve',
-            args: [PERMIT2, maxUint256],
+            args: [PERMIT2, amount],
           });
           await waitReceipt(hash);
         }

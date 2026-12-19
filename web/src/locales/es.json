@@ -303,7 +303,6 @@
   "to {n} people": "a {n} personas",
   "Sent to the AnomaPay prover. Proving takes about a minute.": "Enviado al prover de AnomaPay. La prueba tarda alrededor de un minuto.",
   "Your wallet holds only {a} {s}.": "Tu wallet solo tiene {a} {s}.",
-  "One-time approval: lets Permit2 move {s} when you sign a deposit.": "Aprobación única: permite que Permit2 mueva {s} cuando firmes un depósito.",
   "Deposit signed. AnomaPay is proving it; this takes about a minute.": "Depósito firmado. AnomaPay lo está probando; tarda alrededor de un minuto.",
   "The approval failed on-chain.": "La aprobación falló en la cadena.",
   "Timed out waiting for the approval. If it confirms, try again.": "Se agotó el tiempo esperando la aprobación. Si se confirma, inténtalo de nuevo.",
@@ -650,5 +649,7 @@
   "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "Este lanzamiento abrió un pool de Ghost Swap al precio de venta: {tok} {sym} y {usd} gUSD, bloqueados para siempre. Pool {addr} · spot {p} gUSD · lote #{b}.",
   "Ghost Swap pool (% of raise)": "Pool de Ghost Swap (% de lo recaudado)",
   "0 to {max}": "0 a {max}",
-  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Si tiene éxito, esa parte de lo recaudado y los nuevos tokens correspondientes abren un pool de Ghost Swap al precio de venta, así tu token se opera en lotes sellados desde el primer bloque. Esta liquidez queda bloqueada: nadie puede retirarla, ni siquiera tú."
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Si tiene éxito, esa parte de lo recaudado y los nuevos tokens correspondientes abren un pool de Ghost Swap al precio de venta, así tu token se opera en lotes sellados desde el primer bloque. Esta liquidez queda bloqueada: nadie puede retirarla, ni siquiera tú.",
+  "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "Aprobación solo para este depósito: permite a Permit2 mover exactamente {a} {s}, nada más.",
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet funciona mejor: abre esta página en su navegador."
 }
