@@ -93,7 +93,7 @@ function labelFor(host: string): string {
   if (h === 'pay.v2.prod.heliax.app') return tx('AnomaPay backend and prover');
   if (h === 'galileo.v2.prod.heliax.app') return tx('AnomaPay indexer');
   if (/(^|\.)(googleapis|gstatic)\.com$/.test(h)) return tx('Web fonts');
-  if (h === 'api.ipify.org') return tx('IP check');
+  if (h === 'api.ipify.org' || h === 'icanhazip.com' || h === 'checkip.amazonaws.com') return tx('IP check');
   return h;
 }
 
@@ -319,8 +319,18 @@ const PROBES: { label: string; url: string; init?: RequestInit }[] = [
   { label: tx('Zama relayer'), url: 'https://relayer.testnet.zama.org/v2/keyurl' },
   { label: tx('AnomaPay backend and prover'), url: 'https://pay.v2.prod.heliax.app/configuration/all' },
 ];
-const IP_URL = 'https://api.ipify.org?format=json';
+/**
+ * IP echo services, tried in order until one answers. A service can be slow or refuse a mixnet exit, so no single one
+ * may hold up the report. The last one sends no CORS header, so a browser can read it only through the mixnet.
+ */
+const IP_SERVICES: { url: string; direct: boolean }[] = [
+  { url: 'https://api.ipify.org?format=json', direct: true },
+  { url: 'https://icanhazip.com/', direct: true },
+  { url: 'https://checkip.amazonaws.com/', direct: false },
+];
 const RUNS = 3;
+/** Longest wait for one measured request, so a request the mixnet drops can't stall the report. */
+const PROBE_TIMEOUT = 30_000;
 
 export type Timing = { label: string; host: string; direct: number[]; mixnet: number[]; status: string };
 
@@ -342,18 +352,62 @@ export const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 };
 
+/**
+ * One measured request with a hard deadline. The signal cancels a direct request; the race also ends the wait on a
+ * mixnet request, which keeps running inside the tunnel even when its signal aborts.
+ */
+function probe(f: MixFetch | typeof fetch, url: string, init?: RequestInit): Promise<Response> {
+  const signal = AbortSignal.timeout(PROBE_TIMEOUT);
+  const deadline = new Promise<never>((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true }),
+  );
+  return Promise.race([f(url, { ...init, signal }), deadline]);
+}
+
 async function timed(f: MixFetch | typeof fetch, url: string, init?: RequestInit): Promise<[number, Response]> {
   const t0 = performance.now();
-  const res = await f(url, { ...init, signal: AbortSignal.timeout(90_000) });
+  const res = await probe(f, url, init);
   await res.arrayBuffer();
   return [ms(t0), res];
 }
 
-async function ipVia(f: MixFetch | typeof fetch): Promise<string> {
-  const r = await f(IP_URL, { signal: AbortSignal.timeout(90_000) });
-  const j = (await r.json()) as { ip?: string };
-  if (!j.ip) throw new Error(`HTTP ${r.status}`);
-  return j.ip;
+const IP_RE = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]{2,39})$/i;
+
+/** Reads an IP echo answer: `{"ip": "…"}` or the address as plain text. */
+function parseIp(text: string): string | undefined {
+  let v = text.trim();
+  try {
+    v = String((JSON.parse(v) as { ip?: unknown }).ip ?? '');
+  } catch {
+    /* plain text */
+  }
+  return IP_RE.test(v) ? v : undefined;
+}
+
+/** Asks the IP echo services in turn; returns the first address and records why the others failed. */
+async function ipVia(
+  f: MixFetch | typeof fetch,
+  viaMixnet: boolean,
+  fail: (msg: string) => void,
+): Promise<string | null> {
+  for (const svc of IP_SERVICES) {
+    if (!viaMixnet && !svc.direct) continue;
+    const host = new URL(svc.url).host;
+    try {
+      const r = await probe(f, svc.url);
+      const ip = parseIp(await r.text());
+      if (ip) return ip;
+      fail(`${host}: HTTP ${r.status}, no address in the answer`);
+    } catch (e) {
+      fail(`${host}: ${errText(e)}`);
+    }
+  }
+  return null;
+}
+
+function errText(e: unknown): string {
+  if (e instanceof DOMException && e.name === 'TimeoutError') return `no answer in ${PROBE_TIMEOUT / 1000} s`;
+  return e instanceof Error ? e.message : String(e);
 }
 
 /**
@@ -362,7 +416,7 @@ async function ipVia(f: MixFetch | typeof fetch): Promise<string> {
  */
 export async function runReport(step: (msg: string) => void): Promise<Report> {
   const notes: string[] = [];
-  const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const err = errText;
   const doDirect = MODE !== 'strict';
   if (!doDirect) notes.push(t('Strict mode: direct requests were skipped, so only mixnet numbers are shown.'));
 
@@ -372,10 +426,10 @@ export async function runReport(step: (msg: string) => void): Promise<Report> {
   const ip = { direct: null as string | null, mixnet: null as string | null };
   if (doDirect) {
     step(t('Checking your IP address directly…'));
-    ip.direct = await ipVia(nativeFetch).catch((e) => (notes.push(`IP (direct): ${err(e)}`), null));
+    ip.direct = await ipVia(nativeFetch, false, (m) => notes.push(`IP check (direct): ${m}`));
   }
   step(t('Checking your IP address through the mixnet…'));
-  ip.mixnet = await ipVia(mixFetch).catch((e) => (notes.push(`IP (mixnet): ${err(e)}`), null));
+  ip.mixnet = await ipVia(mixFetch, true, (m) => notes.push(`IP check (mixnet): ${m}`));
 
   const timings: Timing[] = [];
   for (const p of PROBES) {
@@ -621,11 +675,23 @@ export function createRouteModule(ctx: RouteCtx) {
     R.step = '';
     ctx.render();
     try {
-      R.report = await runReport((s) => {
-        R.step = s;
+      // Show how long the current step has run, so a slow mixnet request doesn't look frozen.
+      let since = Date.now();
+      const paint = () => {
         const btn = document.querySelector('[data-act="route-run"]');
-        if (btn) btn.innerHTML = `<span class="spin"></span>${esc(s)}`;
-      });
+        const secs = Math.floor((Date.now() - since) / 1000);
+        if (btn) btn.innerHTML = `<span class="spin"></span>${esc(R.step)}${secs >= 3 ? ` ${secs} s` : ''}`;
+      };
+      const ticker = setInterval(paint, 1000);
+      try {
+        R.report = await runReport((s) => {
+          R.step = s;
+          since = Date.now();
+          paint();
+        });
+      } finally {
+        clearInterval(ticker);
+      }
     } catch (e) {
       R.error = t('The report could not run: {e}', { e: e instanceof Error ? e.message : String(e) });
     }

@@ -276,7 +276,7 @@ from the browser, so the exit cannot read the request.
 The Ghost Route page lists every flow the page opened: its host, channel, and how many requests went through the mixnet,
 went direct, were blocked or failed, with mixnet latency. The report button measures, in the user's own browser:
 
-- the source IP a server sees, direct and through the mixnet (from `api.ipify.org`);
+- the source IP a server sees, direct and through the mixnet (from `api.ipify.org`, with `icanhazip.com` and `checkip.amazonaws.com` as fallbacks; each request gives up after 30 seconds);
 - the median latency of three flows the app uses, direct and through the mixnet: the BSC Testnet RPC
   (`eth_blockNumber`), the Zama relayer (`/v2/keyurl`) and the AnomaPay backend (`/configuration/all`).
 
