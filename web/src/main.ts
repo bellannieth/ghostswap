@@ -1150,7 +1150,6 @@ function render() {
           : track.id === 'swap' && track.live
             ? swapView()
             : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
-  syncNetBanner();
   app.innerHTML = `<div class="app-shell">
     <div class="page">${header()}<div class="page-body ${S.home ? 'is-home' : ''}">${body}${footer()}</div></div>
     ${S.drawer && S.account ? drawer() : ''}
@@ -1196,17 +1195,6 @@ function netNote() {
   const note =
     kind === 'main' ? t('Real tokens. Start with a small amount.') : t('Test tokens. They have no real value.');
   return `<aside class="net-note ${kind} ${first ? 'in' : ''}" role="status"><span class="nn-text">${kind === 'main' ? `<b>${name}</b>` : `<span class="nn-track"><span class="nn-badge"><span class="nn-swim">${OCTOPUS}<b>${name}</b></span></span></span>`}<small>${note}</small></span><button class="x" data-act="netclose" data-net="${kind}" aria-label="${t('Close')}">${icon(ICON_X, 14)}</button></aside>`;
-}
-
-// The moving "BSC Testnet" strip lives in index.html, outside #app, so re-renders never restart its animation.
-// Here it is only hidden on Pay (BNB Chain mainnet) and translated while it still holds the default text.
-const BANNER_DEFAULT = 'BSC Testnet';
-function syncNetBanner() {
-  const el = document.querySelector<HTMLElement>('#net-banner .net-banner-text');
-  document.body.dataset.net = onPay() ? 'main' : 'test';
-  if (!el) return;
-  el.dataset.original ??= el.textContent?.trim() ?? '';
-  if (el.dataset.original === BANNER_DEFAULT) el.textContent = t('BSC Testnet');
 }
 
 function header() {
