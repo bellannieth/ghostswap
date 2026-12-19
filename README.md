@@ -7,7 +7,7 @@
 | **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE    | **Live on BSC Testnet** |
 | **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE    | **Live on BSC Testnet** |
 | **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay    | **Live on BNB Chain**   |
-| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet         | Nym         | Building                |
+| **Ghost Route**  | Sends every request the app makes to BNB Chain through a mixnet         | Nym         | **Live in the browser** |
 | Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Zama + Flap | Built, not yet deployed |
 
 Ghost Swap and Ghost Launch run on BSC Testnet with test tokens. Ghost Pay runs on BNB Chain mainnet through AnomaPay
@@ -20,6 +20,9 @@ work until the real flow ships.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
   The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
+- **Ghost Route**: open Ghost Route in the sidebar and pick Mixnet or Strict to send the app's RPC, Zama relayer and
+  AnomaPay traffic through the Nym mixnet. The page lists every flow and runs a report: your IP address with and without
+  the mixnet, and latency for three flows.
 - **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
   The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
   (run in CI) fails if any string is missing from any language.

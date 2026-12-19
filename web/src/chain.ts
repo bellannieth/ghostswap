@@ -15,6 +15,7 @@ import {
 import { type Chain, bsc, bscTestnet } from 'viem/chains';
 
 import { t } from './i18n';
+import { REQUEST_TIMEOUT, ROUTED } from './route';
 
 export type Deployment = {
   chainId: number;
@@ -57,7 +58,8 @@ export const publicClient: PublicClient = createPublicClient({
   transport: IS_LOCAL
     ? http('http://127.0.0.1:8545')
     : fallback(
-        BSC_TESTNET_RPCS.map((u) => http(u, { timeout: 10_000, retryCount: 1 })),
+        // Through the mixnet each request is a slow round trip, so batch the calls made together.
+        BSC_TESTNET_RPCS.map((u) => http(u, { timeout: REQUEST_TIMEOUT, retryCount: 1, batch: ROUTED })),
         { rank: false },
       ),
   pollingInterval: IS_LOCAL ? 500 : 3_000,
@@ -249,7 +251,7 @@ export function getFhevm(dep: Deployment): Promise<FhevmClient> {
       // serves against that record before encrypting, so it needs a read-only Sepolia connection.
       const sepoliaClient = createPublicClient({
         chain: sepolia,
-        transport: fallback(SEPOLIA_RPCS.map((u) => http(u, { timeout: 10_000, retryCount: 1 }))),
+        transport: fallback(SEPOLIA_RPCS.map((u) => http(u, { timeout: REQUEST_TIMEOUT, retryCount: 1 }))),
       });
       client = sdk.createFhevmClient({
         publicClient,
