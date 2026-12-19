@@ -8,8 +8,9 @@ who can see what, and where its limits are.
 - [3. Ghost Swap: sealed-batch swaps and hidden stop-losses](#3-ghost-swap-sealed-batch-swaps-and-hidden-stop-losses)
 - [4. Ghost Launch: fair launches with sealed bids](#4-ghost-launch-fair-launches-with-sealed-bids)
 - [5. Ghost Pay: private payments with AnomaPay](#5-ghost-pay-private-payments-with-anomapay)
-- [6. Security considerations](#6-security-considerations)
-- [7. Path to mainnet](#7-path-to-mainnet)
+- [6. Ghost Route: the app's traffic through the Nym mixnet](#6-ghost-route-the-apps-traffic-through-the-nym-mixnet)
+- [7. Security considerations](#7-security-considerations)
+- [8. Path to mainnet](#8-path-to-mainnet)
 
 ## 1. Overview
 
@@ -23,7 +24,7 @@ Ghost Agent is one app with several modules. Each removes one of these leaks:
 | Ghost Swap   | Order size, direction and stop prices           | Zama FHE   | Live on BSC Testnet |
 | Ghost Launch | Bid sizes and allocations in a token launch     | Zama FHE   | Live on BSC Testnet |
 | Ghost Pay    | Who paid whom, and how much                     | AnomaPay   | Live on BNB Chain   |
-| Ghost Route  | The user's IP address and network metadata      | Nym        | Building            |
+| Ghost Route  | The user's IP address and network metadata      | Nym        | Live in the browser |
 | Ghost Raise  | Individual contributions to a fundraising vault | Flap       | Building            |
 
 Each module states plainly what stays public. Privacy that is overstated is worse than none, because users act on it.
@@ -242,7 +243,59 @@ No Ghost Agent contract or server sits in between.
   two-signature unlock, address validation, the approve, Permit2 and submit flow, status tracking, request links on a
   phone, and the region-block message.
 
-## 6. Security considerations
+## 6. Ghost Route: the app's traffic through the Nym mixnet
+
+### 6.1 Problem
+
+Encrypting amounts hides what a user does, not who does it. Every RPC call, relayer request and AnomaPay request leaves
+the browser from the user's IP address. An RPC provider sees that one address read a pool, asked for a decryption permit
+and then sent a transaction, and can link the wallet to a home or office connection.
+
+### 6.2 Mechanism
+
+Ghost Route uses [mix-fetch](https://nym.com/docs/developers/mix-fetch) (`@nymproject/mix-fetch`, Apache-2.0), Nym's
+drop-in `fetch` over the Nym mixnet. Requests are wrapped in Sphinx packets, mixed through three layers of nodes with
+cover traffic, and leave through an exit (an IP Packet Router). The server sees the exit's address. TLS runs end to end
+from the browser, so the exit cannot read the request.
+
+1. **One wrapper for every flow.** `web/src/route.ts` loads before anything else and wraps `window.fetch`. viem (BSC
+   Testnet and Sepolia RPC), the Zama SDK (relayer) and Ghost Pay (AnomaPay backend and indexer) all call `fetch`, so
+   none of them needs its own change. Requests to the page's own site are not routed: that server already has the
+   user's address.
+2. **Three modes**, chosen on the Ghost Route page and kept on the device. **Off** routes nothing but still lists every
+   flow. **Mixnet** routes every cross-site request; if the mixnet can't carry one, a read or JSON-RPC call is retried
+   direct and counted as direct, and anything else fails rather than risk being sent twice. **Strict** never falls
+   back: a request goes through the mixnet or not at all, and WebSocket, XMLHttpRequest, EventSource and
+   `sendBeacon` to other sites are refused. The mode is fixed for the life of the page, and changing it reloads, so
+   strict covers every request from the first one.
+3. **Cost.** The Nym client (about 18 MB, 6.4 MB compressed) loads only when routing is on. Through the mixnet, RPC
+   timeouts rise from 10 to 60 seconds and calls made together are sent as one JSON-RPC batch.
+
+### 6.3 The routing report
+
+The Ghost Route page lists every flow the page opened: its host, channel, and how many requests went through the mixnet,
+went direct, were blocked or failed, with mixnet latency. The report button measures, in the user's own browser:
+
+- the source IP a server sees, direct and through the mixnet (from `api.ipify.org`);
+- the median latency of three flows the app uses, direct and through the mixnet: the BSC Testnet RPC
+  (`eth_blockNumber`), the Zama relayer (`/v2/keyurl`) and the AnomaPay backend (`/configuration/all`).
+
+Strict mode skips the direct half, because it would show the user's address. The report can be copied as Markdown or
+downloaded as JSON.
+
+### 6.4 What it does not cover
+
+- **The page and its fonts** load from the site and Google Fonts before any script runs.
+- **Transactions.** A transaction the user signs is broadcast by the wallet through the wallet's own RPC, which no
+  page can change. Ghost Route hides reads, relayer calls and AnomaPay requests; the wallet's broadcast still shows
+  the user's address to the wallet's RPC provider.
+- **Nym's own bootstrap.** The Nym client contacts the Nym API and its entry gateway directly. That shows that the
+  user runs Nym, not what for.
+- **Wallets that connect by QR code** use a WebSocket relay, which strict mode blocks.
+- **Timing.** One user's requests still arrive in a pattern; the mixnet's delays and cover traffic blur it but do not
+  remove it.
+
+## 7. Security considerations
 
 - **No admin powers** in the pool or the launchpad. The pool owner can only call `initialize`, once. The test tokens
   have a minter, used once to seed the pool, and launch tokens can be minted only by the launchpad, once, on success.
@@ -258,7 +311,7 @@ No Ghost Agent contract or server sits in between.
 - **One signature, one account.** The Ghost Pay unlock message names the site and the wallet. Signing it elsewhere
   would let that site open the account, and the unlock screen says so.
 
-## 7. Path to mainnet
+## 8. Path to mainnet
 
 Ghost Pay is already on mainnet. For the FHE modules:
 

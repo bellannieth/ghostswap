@@ -9,6 +9,7 @@ const src = [
   'web/src/tracks.ts',
   'web/src/launch.ts',
   'web/src/pay.ts',
+  'web/src/route.ts',
 ]
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n');
