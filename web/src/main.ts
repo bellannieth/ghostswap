@@ -19,6 +19,7 @@ import {
   CHAIN_ID,
   IS_LOCAL,
   type Deployment,
+  authorizedAccount,
   bscMainnet,
   chain,
   connectWallet,
@@ -178,6 +179,10 @@ function toast(html: string, kind: '' | 'err' | 'tx' = '', ms = 6000) {
 }
 
 function errMsg(e: unknown): string {
+  if ((e as { code?: number })?.code === 4100)
+    return t(
+      'Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.',
+    );
   if (e instanceof BaseError) {
     const name = (
       e.walk((x) => !!(x as { data?: { errorName?: string } }).data?.errorName) as {
@@ -186,6 +191,10 @@ function errMsg(e: unknown): string {
     )?.data;
     if (name?.errorName) return explain(name.errorName, name.args);
     if (/rejected|denied/i.test(e.shortMessage)) return t('You rejected the request in your wallet.');
+    if ((e.walk((x) => (x as { code?: number }).code === 4100) as { code?: number } | null)?.code === 4100)
+      return t(
+        'Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.',
+      );
     if (/insufficient funds/i.test(e.message)) return t('Not enough tBNB for gas. Get free tBNB from a faucet.');
     return e.shortMessage;
   }
@@ -600,9 +609,16 @@ async function busy(tag: string, fn: () => Promise<unknown>) {
   S.busy = tag;
   render();
   try {
-    if (!onPay() && current) {
+    if (current && S.account) {
       try {
-        await ensureChain(current.provider, chain);
+        const moved = await authorizedAccount(current.provider, S.account);
+        if (moved) {
+          // The wallet now uses another account for this site. Reload so every module reads that one.
+          toast(t('Your wallet switched to {a}. Reloading with that account.', { a: short(moved) }), '', 0);
+          setTimeout(() => location.reload(), 1500);
+          return;
+        }
+        if (!onPay()) await ensureChain(current.provider, chain);
       } catch (e) {
         toast(esc(errMsg(e)), 'err', 9000);
         return;

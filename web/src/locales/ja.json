@@ -651,5 +651,7 @@
   "0 to {max}": "0〜{max}",
   "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "成功すると、調達額のその割合と対応する新規トークンで販売価格の Ghost Swap プールが開設され、トークンは最初のブロックから密封バッチで取引されます。この流動性はロックされ、あなたを含め誰も引き出せません。",
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "今回の入金だけの承認：Permit2 が動かせるのはちょうど {a} {s} だけで、それ以上はありません。",
-  "Binance Wallet works best: open this page in its browser.": "Binance Wallet がおすすめです：ウォレット内のブラウザでこのページを開いてください。"
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet がおすすめです：ウォレット内のブラウザでこのページを開いてください。",
+  "Your wallet switched to {a}. Reloading with that account.": "ウォレットが {a} に切り替わりました。そのアカウントで再読み込みします。",
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "ウォレットがこのアカウントでこのサイトを許可していません。ウォレットを開いてこのサイトを接続し、もう一度お試しください。"
 }

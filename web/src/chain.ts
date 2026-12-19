@@ -148,6 +148,21 @@ export async function connectWallet(
 const rejected = (e: unknown) => (e as { code?: number }).code === 4001;
 
 /**
+ * Before any signature or transaction: makes sure the wallet still authorizes this site for the account the page shows.
+ * Wallets answer 4100 ("not authorized") when the page asks for an account they have since switched away from or
+ * disconnected. Returns the wallet's current account when it differs, so the caller can reload with it.
+ */
+export async function authorizedAccount(provider: EIP1193Provider, account: Address): Promise<Address | undefined> {
+  const has = (list?: readonly string[]) => list?.some((a) => a.toLowerCase() === account.toLowerCase());
+  let accounts = (await provider.request({ method: 'eth_accounts' })) as Address[];
+  if (has(accounts)) return;
+  accounts = (await provider.request({ method: 'eth_requestAccounts' })) as Address[];
+  if (has(accounts)) return;
+  if (!accounts?.length) throw new Error(t('The wallet did not share an account.'));
+  return accounts[0];
+}
+
+/**
  * Puts the wallet on the target network (BSC Testnet unless told otherwise). Wallets disagree on error codes for an unknown chain
  * (MetaMask: 4902, others: -32603, 4200 or none), so any failure other than the user saying
  * no falls through to adding the network, then switching again, then checking the result.

@@ -651,5 +651,7 @@
   "0 to {max}": "0 đến {max}",
   "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Nếu thành công, phần đó của số tiền huy động cùng lượng token mới tương ứng sẽ mở một pool Ghost Swap theo giá bán, để token của bạn được giao dịch theo lô niêm phong ngay từ block đầu tiên. Thanh khoản này bị khóa: không ai rút được, kể cả bạn.",
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "Chỉ phê duyệt cho lần nạp này: cho phép Permit2 chuyển đúng {a} {s}, không hơn.",
-  "Binance Wallet works best: open this page in its browser.": "Binance Wallet hoạt động tốt nhất: mở trang này trong trình duyệt của ví."
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet hoạt động tốt nhất: mở trang này trong trình duyệt của ví.",
+  "Your wallet switched to {a}. Reloading with that account.": "Ví của bạn đã chuyển sang {a}. Đang tải lại với tài khoản đó.",
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "Ví của bạn chưa cho phép trang này dùng tài khoản này. Mở ví, kết nối trang này rồi thử lại."
 }

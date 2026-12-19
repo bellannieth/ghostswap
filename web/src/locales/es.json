@@ -651,5 +651,7 @@
   "0 to {max}": "0 a {max}",
   "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Si tiene éxito, esa parte de lo recaudado y los nuevos tokens correspondientes abren un pool de Ghost Swap al precio de venta, así tu token se opera en lotes sellados desde el primer bloque. Esta liquidez queda bloqueada: nadie puede retirarla, ni siquiera tú.",
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "Aprobación solo para este depósito: permite a Permit2 mover exactamente {a} {s}, nada más.",
-  "Binance Wallet works best: open this page in its browser.": "Binance Wallet funciona mejor: abre esta página en su navegador."
+  "Binance Wallet works best: open this page in its browser.": "Binance Wallet funciona mejor: abre esta página en su navegador.",
+  "Your wallet switched to {a}. Reloading with that account.": "Tu billetera cambió a {a}. Recargando con esa cuenta.",
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "Tu billetera no ha autorizado este sitio para esta cuenta. Abre tu billetera, conecta este sitio y vuelve a intentarlo."
 }

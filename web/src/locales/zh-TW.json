@@ -651,5 +651,7 @@
   "0 to {max}": "0 到 {max}",
   "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "發行成功後，這部分募集額與相應數量的新代幣將按發售價開設 Ghost Swap 資金池，讓你的代幣從第一個區塊起就以密封批次交易。這部分流動性被鎖定：任何人都無法取出，包括你自己。",
   "Approval for this deposit only: lets Permit2 move exactly {a} {s}, nothing more.": "僅限本次存款的授權：只允許 Permit2 轉移 {a} {s}，不會更多。",
-  "Binance Wallet works best: open this page in its browser.": "推薦使用 Binance Wallet：在它的內建瀏覽器中開啟本頁。"
+  "Binance Wallet works best: open this page in its browser.": "推薦使用 Binance Wallet：在它的內建瀏覽器中開啟本頁。",
+  "Your wallet switched to {a}. Reloading with that account.": "你的錢包已切換到 {a}，正在用該帳戶重新載入。",
+  "Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.": "你的錢包尚未授權本站使用此帳戶。請開啟錢包，連接本站後重試。"
 }
