@@ -12,6 +12,7 @@ import {
   bytesToBigInt,
   bytesToHex,
   formatUnits,
+  getAddress,
   hexToBytes,
   isAddress,
   parseUnits,
@@ -45,13 +46,36 @@ const EXPLORER = 'https://bscscan.com';
 const KEYRING_SALT = 'ghost-agent:ghost-pay:keyring:v1';
 const MAX_RECIPIENTS = 10;
 const PERMIT_SECONDS = 30 * 60;
+/**
+ * Private swap goes public only after a real swap has been seen to land on BNB Chain.
+ * Until then it opens with #pay?swap=1 (and closes with #pay?swap=0) on this browser only.
+ */
+const SWAP_LIVE = false;
+const SWAP_FLAG = 'ghostagent:pay:swap';
 
-type Tab = 'send' | 'shield' | 'withdraw' | 'request';
+type Tab = 'send' | 'shield' | 'withdraw' | 'request' | 'swap';
 type Recipient = { to: string; amount: string };
-type Review = { kind: 'send' | 'withdraw'; fee: bigint; total: bigint; params: unknown; token: TokenRegistry };
+type Review = {
+  kind: 'send' | 'withdraw' | 'swap';
+  fee: bigint;
+  total: bigint;
+  params: unknown;
+  token: TokenRegistry;
+  swap?: { buy: TokenRegistry; min: bigint; expected: bigint; expiry?: number };
+};
+/** One quote from AnomaPay's swap endpoint (Bebop RFQ), as anomapay.app reads it. */
+type SwapQuote = {
+  provider?: string;
+  buyAmount: string;
+  minBuyAmount: string;
+  approvalTarget?: Address;
+  expiry?: number;
+  tx?: { to: Address; data: Hex; value?: string };
+  error?: { message?: string };
+};
 type Activity = {
   id: string;
-  kind: 'shield' | 'send' | 'withdraw';
+  kind: 'shield' | 'send' | 'withdraw' | 'swap';
   amount: string;
   symbol: string;
   status: string;
@@ -172,10 +196,24 @@ function decodeRequest(code: string): { payAddress: string; tokenId: string; amo
   }
 }
 
-/** The request code in the URL, if the page was opened from a Ghost Pay request link (#pay?r=…). */
-function requestFromUrl(): string | undefined {
+const hashParam = (k: string): string | undefined => {
   const q = location.hash.split('?')[1];
-  return q ? (new URLSearchParams(q).get('r') ?? undefined) : undefined;
+  return q ? (new URLSearchParams(q).get(k) ?? undefined) : undefined;
+};
+/** The request code in the URL, if the page was opened from a Ghost Pay request link (#pay?r=…). */
+const requestFromUrl = () => hashParam('r');
+
+/** Whether the Swap tab is open on this browser (see SWAP_LIVE). */
+function swapOpened(): boolean {
+  if (SWAP_LIVE) return true;
+  try {
+    const q = hashParam('swap');
+    if (q === '1') localStorage.setItem(SWAP_FLAG, '1');
+    else if (q === '0') localStorage.removeItem(SWAP_FLAG);
+    return localStorage.getItem(SWAP_FLAG) === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function createPayModule(ctx: PayCtx) {
@@ -202,6 +240,10 @@ export function createPayModule(ctx: PayCtx) {
     withdrawTo: '',
     requestAmt: '',
     requestLink: '',
+    swapSell: '' as string, // token address (lower)
+    swapBuy: '' as string,
+    swapAmt: '',
+    swapOpen: swapOpened(),
     review: undefined as Review | undefined,
     activity: [] as Activity[],
     copied: '',
@@ -256,6 +298,33 @@ export function createPayModule(ctx: PayCtx) {
   const tokens = () => P.cfg?.tokens ?? [];
   const tokenOf = (addr: string) => tokens().find((x) => same(x.address, addr));
   const selected = () => tokenOf(P.token);
+
+  // ------------------------------------------------------------ swap availability
+  // AnomaPay tags the tokens its swap venue can trade; a swap needs two of them on BNB Chain
+  // and the generic-call forwarder that executes the trade.
+  const swappable = () => tokens().filter((x) => x.swapProviders?.length);
+  const swapReady = () =>
+    P.swapOpen &&
+    !!P.cfg?.genericCallForwarderAddress &&
+    !!P.cfg?.genericCallLogicVerifyingKey &&
+    swappable().length >= 2;
+  const sellToken = () => swappable().find((x) => same(x.address, P.swapSell));
+  const buyOptions = (sell?: TokenRegistry) =>
+    swappable().filter(
+      (x) => sell && !same(x.address, sell.address) && x.swapProviders!.some((p) => sell.swapProviders!.includes(p)),
+    );
+  const buyToken = () => buyOptions(sellToken()).find((x) => same(x.address, P.swapBuy));
+
+  /** Keeps the sell/buy picks valid: prefer a sell token you hold, and any buy token that trades with it. */
+  function fixSwapPicks() {
+    const list = swappable();
+    if (!sellToken()) {
+      const held = list.find((x) => (P.balances.get(x.address.toLowerCase()) ?? 0n) > 0n);
+      P.swapSell = (held ?? list[0])?.address.toLowerCase() ?? '';
+    }
+    const opts = buyOptions(sellToken());
+    if (!buyToken()) P.swapBuy = (opts.find((x) => /^USD/i.test(x.symbol)) ?? opts[0])?.address.toLowerCase() ?? '';
+  }
 
   /** A request link prefills the Send tab once the token list is known. */
   function applyIncoming() {
@@ -490,7 +559,7 @@ export function createPayModule(ctx: PayCtx) {
     if (!P.resources.some((r) => same(r.erc20TokenAddress, token.address)))
       throw new Error(t('You have no shielded {s} yet. Shield some first.', { s: token.symbol }));
     const builder = await m.TransferBuilder.init(cfg.transferLogicVerifyingKey);
-    const build = (fee: bigint) => {
+    return converge(token, (fee: bigint) => {
       const r = new m.ParametersDraftResolver(builder, m.extractUserPublicKeys(kr), kr.nullifierKeyPair.nk, cfg);
       receivers.forEach((rc, i) =>
         r.addReceiver(
@@ -514,7 +583,11 @@ export function createPayModule(ctx: PayCtx) {
           );
         throw e;
       }
-    };
+    });
+  }
+
+  /** The fee depends on the transaction, so rebuild until it settles within 5%, as anomapay.app does. */
+  async function converge(token: TokenRegistry, build: (fee: bigint) => unknown) {
     let fee = 0n;
     let params = build(fee);
     for (let i = 0; i < 6; i++) {
@@ -524,6 +597,105 @@ export function createPayModule(ctx: PayCtx) {
       params = build(fee);
     }
     return { params, fee };
+  }
+
+  /** Best quote for selling `amount` of `sell` (fee excluded), from AnomaPay's swap venue. */
+  async function fetchQuote(sell: TokenRegistry, buy: TokenRegistry, amount: bigint) {
+    const cfg = P.cfg!;
+    const q = new URLSearchParams({
+      sell_token: sell.address,
+      buy_token: buy.address,
+      sell_amount: amount.toString(),
+      taker_address: getAddress(cfg.genericCallForwarderAddress),
+    });
+    let quotes: SwapQuote[];
+    try {
+      ({ quotes } = await api<{ quotes: SwapQuote[] }>(BACKEND, `/swap/${cfg.network}/quote?${q}`));
+    } catch (e) {
+      if (/InsufficientLiquidity/i.test(msg(e)))
+        throw new Error(t('Not enough liquidity for this swap right now. Try a smaller amount.'));
+      throw e;
+    }
+    const usable = quotes.filter((x) => x.tx);
+    if (!usable.length)
+      throw new Error(
+        !quotes.length || quotes.some((x) => /InsufficientLiquidity/i.test(x.error?.message ?? ''))
+          ? t('Not enough liquidity for this swap right now. Try a smaller amount.')
+          : t('No price is available for this pair right now. Try again in a moment.'),
+      );
+    return usable.reduce((a, b) => (BigInt(b.buyAmount) > BigInt(a.buyAmount) ? b : a));
+  }
+
+  /**
+   * A private swap: token A leaves the shielded balance into AnomaPay's forwarder, the forwarder trades it
+   * on the venue, and token B is shielded back to you, all in one transaction. If any step fails, nothing moves.
+   */
+  async function reviewSwap() {
+    const sell = sellToken();
+    const buy = buyToken();
+    if (!sell || !buy || !P.keyring) return;
+    const amount = parseAmount(P.swapAmt, sell.decimals);
+    if (!amount) return ctx.toast(t('Enter a valid amount.'), 'err');
+    const mine = P.resources.filter((r) => same(r.erc20TokenAddress, sell.address));
+    if (!mine.length)
+      return ctx.toast(t('You have no shielded {s} yet. Shield some first.', { s: sell.symbol }), 'err');
+    await ctx.busy('pay-review', async () => {
+      try {
+        const m = await sdk();
+        const cfg = P.cfg!;
+        const kr = P.keyring!;
+        const quote = await fetchQuote(sell, buy, amount);
+        const min = BigInt(quote.minBuyAmount);
+        const calls = m.buildSwapCalls({
+          tokenA: sell.address,
+          tokenB: buy.address,
+          sellAmount: amount,
+          minBuyAmount: min,
+          txData: quote.tx!.data,
+          destinationAddress: quote.tx!.to,
+          txAmount: BigInt(quote.tx!.value || '0'),
+          approvalTarget: quote.approvalTarget,
+        });
+        const resolver = new m.SwapResolver(await m.TransferBuilder.init(cfg.transferLogicVerifyingKey), kr, cfg);
+        const { params, fee } = await converge(sell, (fee) => {
+          try {
+            return new m.PayloadBuilder(
+              resolver.resolve({
+                senderResources: mine,
+                tokenA: sell,
+                tokenB: buy,
+                swapAmount: amount,
+                minBuyAmount: min,
+                calls,
+                fee,
+              }),
+            )
+              .withAuthorization(kr.authorityKeyPair.privateKey)
+              .build();
+          } catch (e) {
+            if (e instanceof m.InsufficientResourcesError)
+              throw new Error(
+                t('Not enough shielded {s} to swap {a} plus the fee.', {
+                  s: sell.symbol,
+                  a: fmtAmount(amount, sell.decimals),
+                }),
+              );
+            throw e;
+          }
+        });
+        const exp = quote.expiry ? (quote.expiry > 1e12 ? quote.expiry : quote.expiry * 1000) : undefined;
+        P.review = {
+          kind: 'swap',
+          fee,
+          total: amount,
+          params,
+          token: sell,
+          swap: { buy, min, expected: BigInt(quote.buyAmount), expiry: exp },
+        };
+      } catch (e) {
+        ctx.toast(ctx.esc(msg(e)), 'err', 9000);
+      }
+    });
   }
 
   /** Submits signed parameters to AnomaPay's prover and follows them until they land on-chain. */
@@ -625,6 +797,13 @@ export function createPayModule(ctx: PayCtx) {
   async function confirm() {
     const rv = P.review;
     if (!rv) return;
+    if (rv.swap?.expiry && Date.now() > rv.swap.expiry - 5000) {
+      // The venue's price is only good until its expiry: get a fresh one and let the user look again.
+      P.review = undefined;
+      ctx.toast(t('The price expired. Check the new amounts, then confirm.'), '', 7000);
+      return void reviewSwap();
+    }
+    if (rv.kind === 'swap') return confirmSwap(rv);
     await ctx.busy('pay-confirm', async () => {
       try {
         const n = rv.kind === 'send' ? P.recipients.filter((r) => r.to.trim()).length : 1;
@@ -650,6 +829,31 @@ export function createPayModule(ctx: PayCtx) {
         } else P.withdrawAmt = '';
         ctx.toast(t('Sent to the AnomaPay prover. Proving takes about a minute.'), '', 8000);
       } catch (e) {
+        ctx.toast(ctx.esc(msg(e)), 'err', 10000);
+      }
+    });
+  }
+
+  async function confirmSwap(rv: Review) {
+    const sw = rv.swap!;
+    await ctx.busy('pay-confirm', async () => {
+      try {
+        await submit(rv.params, {
+          kind: 'swap',
+          amount: fmtAmount(rv.total, rv.token.decimals),
+          symbol: rv.token.symbol,
+          note: t('for at least {a} {s}', { a: fmtAmount(sw.min, sw.buy.decimals), s: sw.buy.symbol }),
+        });
+        P.review = undefined;
+        P.swapAmt = '';
+        ctx.toast(t('Swap sent to the AnomaPay prover. Proving takes about a minute.'), '', 8000);
+      } catch (e) {
+        if (/SWAP_QUOTE_EXPIRED|quote.*expired/i.test(msg(e))) {
+          P.review = undefined;
+          ctx.toast(t('The price expired. Check the new amounts, then confirm.'), '', 7000);
+          setTimeout(() => void reviewSwap(), 0);
+          return;
+        }
         ctx.toast(ctx.esc(msg(e)), 'err', 10000);
       }
     });
@@ -824,7 +1028,13 @@ export function createPayModule(ctx: PayCtx) {
   }
 
   const kindLabel = (k: Activity['kind']) =>
-    k === 'shield' ? t('Deposit') : k === 'send' ? t('Private payment') : t('Withdrawal');
+    k === 'shield'
+      ? t('Deposit')
+      : k === 'send'
+        ? t('Private payment')
+        : k === 'swap'
+          ? t('Private swap')
+          : t('Withdrawal');
 
   const statusLabel = (s: string) =>
     s === 'completed' ? t('Done') : s === 'failed' ? t('Failed') : s === 'submitted' ? t('Submitted') : t('Proving…');
@@ -906,6 +1116,43 @@ export function createPayModule(ctx: PayCtx) {
       ${reviewBlock('withdraw')}`;
   }
 
+  function swapForm(): string {
+    fixSwapPicks();
+    const sell = sellToken();
+    const buy = buyToken();
+    if (!sell) return '';
+    const bal = P.balances.get(sell.address.toLowerCase()) ?? 0n;
+    const seg = (which: 'sell' | 'buy', list: TokenRegistry[], pick?: TokenRegistry) =>
+      `<div class="seg pay-tokens" role="group" aria-label="${which === 'sell' ? t('Swap from') : t('Swap to')}">${list
+        .map(
+          (tk) =>
+            `<button data-pswap="${which}" data-addr="${tk.address.toLowerCase()}" aria-pressed="${!!pick && same(tk.address, pick.address)}">${esc(tk.symbol)}</button>`,
+        )
+        .join('')}</div>`;
+    const b = ctx.busyTag();
+    const rv = P.review?.kind === 'swap' ? P.review : undefined;
+    const sw = rv?.swap;
+    const review =
+      rv && sw
+        ? `<div class="kv pay-review swap">
+        <div><small>${t('You swap')}</small><b class="mono">${fmtAmount(rv.total, sell.decimals)} ${esc(sell.symbol)}</b></div>
+        <div><small>${t('AnomaPay fee')}</small><b class="mono">${fmtAmount(rv.fee, sell.decimals)} ${esc(sell.symbol)}</b></div>
+        <div><small>${t('You get about')}</small><b class="mono">${fmtAmount(sw.expected, sw.buy.decimals)} ${esc(sw.buy.symbol)}</b></div>
+        <div><small>${t('At least')}</small><b class="mono">${fmtAmount(sw.min, sw.buy.decimals)} ${esc(sw.buy.symbol)}</b></div>
+      </div>
+      <p class="hint">${t('If the trade would give less than the minimum, it does not happen and your {s} stays shielded.', { s: esc(sell.symbol) })}</p>
+      <div class="pay-actions"><button class="btn ghost" data-pact="edit" ${b ? 'disabled' : ''}>${t('Edit')}</button><button class="btn big" data-pact="confirm" ${b ? 'disabled' : ''}>${b === 'pay-confirm' ? t('Sending…') : t('Confirm swap')}</button></div>`
+        : `<button class="btn big" data-pact="review-swap" ${b || !buy ? 'disabled' : ''}>${b === 'pay-review' ? t('Getting a price…') : t('Get a price')}</button>`;
+    return `<div class="field"><label><span>${t('Swap from')}</span><span class="muted">${t('Shielded: {a} {s}', { a: fmtAmount(bal, sell.decimals), s: esc(sell.symbol) })}</span></label></div>
+      ${seg('sell', swappable(), sell)}
+      <div class="field" style="margin-top:10px"><label for="p-xamt"><span>${t('Amount')}</span><span class="muted">${esc(sell.symbol)}</span></label>
+        <div class="row"><input id="p-xamt" data-pf="swapAmt" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(P.swapAmt)}" />${bal ? `<button class="btn ghost sm" data-pact="swap-max">${t('Max')}</button>` : ''}</div></div>
+      <div class="field" style="margin-top:10px"><label><span>${t('Swap to')}</span></label></div>
+      ${seg('buy', buyOptions(sell), buy)}
+      <p class="hint">${t('Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.')}</p>
+      ${review}`;
+  }
+
   function reviewBlock(kind: 'send' | 'withdraw'): string {
     const rv = P.review?.kind === kind ? P.review : undefined;
     const b = ctx.busyTag();
@@ -954,6 +1201,8 @@ export function createPayModule(ctx: PayCtx) {
       ['withdraw', t('Withdraw')],
       ['request', t('Request')],
     ];
+    if (swapReady()) tabs.splice(1, 0, ['swap', t('Swap')]);
+    if (P.tab === 'swap' && !swapReady()) P.tab = 'send';
     const body =
       P.tab === 'send'
         ? sendForm()
@@ -961,7 +1210,9 @@ export function createPayModule(ctx: PayCtx) {
           ? shieldForm()
           : P.tab === 'withdraw'
             ? withdrawForm()
-            : requestForm();
+            : P.tab === 'swap'
+              ? swapForm()
+              : requestForm();
     return `<section class="card">
       <div class="tabs pay-tabs" role="tablist">${tabs
         .map(([id, label]) => `<button role="tab" data-ptab="${id}" aria-selected="${P.tab === id}">${label}</button>`)
@@ -1055,7 +1306,15 @@ export function createPayModule(ctx: PayCtx) {
           ctx.render();
         } else if (a === 'review-send') void reviewSend();
         else if (a === 'review-withdraw') void reviewWithdraw();
-        else if (a === 'edit') {
+        else if (a === 'review-swap') void reviewSwap();
+        else if (a === 'swap-max') {
+          // Leave room for the fee, which is paid in the same token.
+          const tk = sellToken();
+          const v = tk && P.balances.get(tk.address.toLowerCase());
+          if (tk && v) P.swapAmt = formatUnits((v * 98n) / 100n, tk.decimals);
+          P.review = undefined;
+          ctx.render();
+        } else if (a === 'edit') {
           P.review = undefined;
           ctx.render();
         } else if (a === 'confirm') void confirm();
@@ -1084,6 +1343,14 @@ export function createPayModule(ctx: PayCtx) {
         ctx.render();
       }),
     );
+    root.querySelectorAll<HTMLElement>('[data-pswap]').forEach((el) =>
+      el.addEventListener('click', () => {
+        if (el.dataset.pswap === 'sell') P.swapSell = el.dataset.addr!;
+        else P.swapBuy = el.dataset.addr!;
+        P.review = undefined;
+        ctx.render();
+      }),
+    );
     root.querySelectorAll<HTMLElement>('[data-pdel]').forEach((el) =>
       el.addEventListener('click', () => {
         P.recipients.splice(Number(el.dataset.pdel), 1);
@@ -1106,10 +1373,10 @@ export function createPayModule(ctx: PayCtx) {
     );
     root.querySelectorAll<HTMLInputElement>('[data-pf]').forEach((el) =>
       el.addEventListener('input', () => {
-        const f = el.dataset.pf as 'shieldAmt' | 'withdrawAmt' | 'withdrawTo' | 'requestAmt';
+        const f = el.dataset.pf as 'shieldAmt' | 'withdrawAmt' | 'withdrawTo' | 'requestAmt' | 'swapAmt';
         P[f] = el.value;
         if (f === 'requestAmt') P.requestLink = '';
-        if (f === 'withdrawAmt' || f === 'withdrawTo') dropReview();
+        if (f === 'withdrawAmt' || f === 'withdrawTo' || f === 'swapAmt') dropReview();
       }),
     );
   }
@@ -1121,8 +1388,13 @@ export function createPayModule(ctx: PayCtx) {
     ctx.render();
   }
 
+  // Local development only (stripped from production builds): lets the browser test place notes it built
+  // with the SDK, since the indexer's encrypted notes can only come from AnomaPay's prover.
+  if (import.meta.env.DEV) (window as unknown as { __ghostPay?: unknown }).__ghostPay = { P, sdk, render: ctx.render };
+
   /** Called when the user lands on #pay (or a request link). */
   function enter() {
+    P.swapOpen = swapOpened();
     applyIncoming();
     void refresh();
   }

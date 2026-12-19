@@ -1350,7 +1350,10 @@ header.top {
   margin-top: 4px;
 }
 .pay-tabs {
-  grid-template-columns: repeat(4, 1fr);
+  /* one row for however many tabs are offered (Swap only shows when it is open) */
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .pay-tokens {
   margin-bottom: 4px;
@@ -1402,6 +1405,9 @@ header.top {
   margin: 14px 0 0;
   grid-template-columns: repeat(3, 1fr);
 }
+.pay-review.swap {
+  grid-template-columns: repeat(2, 1fr);
+}
 .pay-actions {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1437,12 +1443,18 @@ header.top {
   .pay-rcpt {
     grid-template-columns: 1fr;
   }
-  .pay-review {
+  .pay-review,
+  .pay-review.swap {
     grid-template-columns: 1fr;
   }
   .pay-tabs button {
     font-size: 13px;
-    padding: 9px 4px;
+    padding: 9px 2px;
+  }
+}
+@media (max-width: 400px) {
+  .pay-tabs button {
+    font-size: 12px;
   }
 }
 

@@ -608,5 +608,22 @@
   "Hold at least {n} tBNB to claim. It pays the network fee.": "受け取るには最低 {n} tBNB が必要です。ネットワーク手数料に使われます。",
   "Get tBNB": "tBNB を入手",
   "Test tokens. They have no real value.": "テスト用トークンです。実際の価値はありません。",
-  "Real tokens. Start with a small amount.": "本物のトークンです。少額から始めてください。"
+  "Real tokens. Start with a small amount.": "本物のトークンです。少額から始めてください。",
+  "Not enough liquidity for this swap right now. Try a smaller amount.": "現在、このスワップに必要な流動性が不足しています。少ない金額でお試しください。",
+  "No price is available for this pair right now. Try again in a moment.": "現在このペアの価格を取得できません。しばらくしてから再度お試しください。",
+  "Not enough shielded {s} to swap {a} plus the fee.": "手数料を含めて {a} をスワップするには、シールドされた {s} が足りません。",
+  "The price expired. Check the new amounts, then confirm.": "価格の有効期限が切れました。新しい金額を確認してから確定してください。",
+  "for at least {a} {s}": "最低 {a} {s} と交換",
+  "Swap sent to the AnomaPay prover. Proving takes about a minute.": "スワップを AnomaPay の証明者に送信しました。証明には約1分かかります。",
+  "Private swap": "プライベートスワップ",
+  "Swap from": "スワップ元",
+  "Swap to": "スワップ先",
+  "You swap": "スワップ額",
+  "You get about": "受取額（目安）",
+  "At least": "最低受取額",
+  "If the trade would give less than the minimum, it does not happen and your {s} stays shielded.": "取引結果が最低額を下回る場合、取引は実行されず、{s} はシールドされたままです。",
+  "Confirm swap": "スワップを確定",
+  "Getting a price…": "価格を取得中…",
+  "Get a price": "価格を取得",
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "シールド残高の中でスワップします。誰がスワップしたかは誰にも見えません。取引自体（トークンと金額）は BNB Chain 上で公開されます。"
 }

@@ -608,5 +608,22 @@
   "Hold at least {n} tBNB to claim. It pays the network fee.": "至少持有 {n} tBNB 才能领取，用于支付网络手续费。",
   "Get tBNB": "获取 tBNB",
   "Test tokens. They have no real value.": "测试代币，没有实际价值。",
-  "Real tokens. Start with a small amount.": "真实代币。先用小额试试。"
+  "Real tokens. Start with a small amount.": "真实代币。先用小额试试。",
+  "Not enough liquidity for this swap right now. Try a smaller amount.": "当前流动性不足，无法完成这笔兑换。请尝试更小的金额。",
+  "No price is available for this pair right now. Try again in a moment.": "该交易对暂时没有报价，请稍后再试。",
+  "Not enough shielded {s} to swap {a} plus the fee.": "屏蔽的 {s} 不足以兑换 {a} 并支付手续费。",
+  "The price expired. Check the new amounts, then confirm.": "报价已过期。请查看新的金额后再确认。",
+  "for at least {a} {s}": "至少换得 {a} {s}",
+  "Swap sent to the AnomaPay prover. Proving takes about a minute.": "兑换已发送至 AnomaPay 证明器，证明约需一分钟。",
+  "Private swap": "私密兑换",
+  "Swap from": "兑换自",
+  "Swap to": "兑换为",
+  "You swap": "你兑换",
+  "You get about": "你约得到",
+  "At least": "至少",
+  "If the trade would give less than the minimum, it does not happen and your {s} stays shielded.": "如果成交金额低于最低值，交易不会执行，你的 {s} 仍保持屏蔽。",
+  "Confirm swap": "确认兑换",
+  "Getting a price…": "正在获取报价…",
+  "Get a price": "获取报价",
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "在你的屏蔽余额内兑换。没人能看到是谁兑换的。交易本身（代币和金额）在 BNB Chain 上公开。"
 }

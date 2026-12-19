@@ -608,5 +608,22 @@
   "Hold at least {n} tBNB to claim. It pays the network fee.": "Necesitas al menos {n} tBNB para reclamar. Paga la comisión de red.",
   "Get tBNB": "Conseguir tBNB",
   "Test tokens. They have no real value.": "Tokens de prueba. No tienen valor real.",
-  "Real tokens. Start with a small amount.": "Tokens reales. Empieza con una cantidad pequeña."
+  "Real tokens. Start with a small amount.": "Tokens reales. Empieza con una cantidad pequeña.",
+  "Not enough liquidity for this swap right now. Try a smaller amount.": "Ahora no hay liquidez suficiente para este intercambio. Prueba con una cantidad menor.",
+  "No price is available for this pair right now. Try again in a moment.": "Ahora no hay precio para este par. Vuelve a intentarlo en un momento.",
+  "Not enough shielded {s} to swap {a} plus the fee.": "No tienes suficiente {s} protegido para intercambiar {a} más la comisión.",
+  "The price expired. Check the new amounts, then confirm.": "El precio caducó. Revisa las nuevas cantidades y confirma.",
+  "for at least {a} {s}": "por al menos {a} {s}",
+  "Swap sent to the AnomaPay prover. Proving takes about a minute.": "Intercambio enviado al probador de AnomaPay. La prueba tarda alrededor de un minuto.",
+  "Private swap": "Intercambio privado",
+  "Swap from": "Intercambiar desde",
+  "Swap to": "Intercambiar a",
+  "You swap": "Intercambias",
+  "You get about": "Recibes aprox.",
+  "At least": "Como mínimo",
+  "If the trade would give less than the minimum, it does not happen and your {s} stays shielded.": "Si la operación diera menos del mínimo, no se realiza y tu {s} sigue protegido.",
+  "Confirm swap": "Confirmar intercambio",
+  "Getting a price…": "Obteniendo precio…",
+  "Get a price": "Obtener precio",
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Intercambia dentro de tu saldo protegido. Nadie puede ver quién intercambió. La operación en sí (tokens y cantidades) es pública en BNB Chain."
 }

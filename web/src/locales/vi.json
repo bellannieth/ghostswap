@@ -608,5 +608,22 @@
   "Hold at least {n} tBNB to claim. It pays the network fee.": "Cần ít nhất {n} tBNB để nhận. Dùng để trả phí mạng.",
   "Get tBNB": "Nhận tBNB",
   "Test tokens. They have no real value.": "Token thử nghiệm. Không có giá trị thật.",
-  "Real tokens. Start with a small amount.": "Token thật. Hãy bắt đầu với số tiền nhỏ."
+  "Real tokens. Start with a small amount.": "Token thật. Hãy bắt đầu với số tiền nhỏ.",
+  "Not enough liquidity for this swap right now. Try a smaller amount.": "Hiện không đủ thanh khoản cho giao dịch hoán đổi này. Hãy thử số tiền nhỏ hơn.",
+  "No price is available for this pair right now. Try again in a moment.": "Hiện chưa có giá cho cặp này. Hãy thử lại sau giây lát.",
+  "Not enough shielded {s} to swap {a} plus the fee.": "Không đủ {s} được che chắn để hoán đổi {a} cộng phí.",
+  "The price expired. Check the new amounts, then confirm.": "Giá đã hết hạn. Hãy kiểm tra số tiền mới rồi xác nhận.",
+  "for at least {a} {s}": "lấy ít nhất {a} {s}",
+  "Swap sent to the AnomaPay prover. Proving takes about a minute.": "Đã gửi giao dịch hoán đổi đến bộ chứng minh AnomaPay. Việc chứng minh mất khoảng một phút.",
+  "Private swap": "Hoán đổi riêng tư",
+  "Swap from": "Hoán đổi từ",
+  "Swap to": "Hoán đổi sang",
+  "You swap": "Bạn hoán đổi",
+  "You get about": "Bạn nhận khoảng",
+  "At least": "Ít nhất",
+  "If the trade would give less than the minimum, it does not happen and your {s} stays shielded.": "Nếu giao dịch cho ít hơn mức tối thiểu, nó sẽ không diễn ra và {s} của bạn vẫn được che chắn.",
+  "Confirm swap": "Xác nhận hoán đổi",
+  "Getting a price…": "Đang lấy giá…",
+  "Get a price": "Lấy giá",
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Hoán đổi ngay trong số dư được che chắn. Không ai thấy được ai đã hoán đổi. Bản thân giao dịch (token và số lượng) công khai trên BNB Chain."
 }
