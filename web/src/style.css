@@ -4161,3 +4161,104 @@ canvas.hic > [drawable] {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ network banner (editable: see web/index.html)
+   The label slides from the left edge to the right edge and back, forever. Its path is computed from the strip's own
+   width (100cqw) minus the label's width (100%), so it touches both edges at any screen size without overflowing. */
+.net-banner {
+  --nb-duration: 6s; /* time for one pass, edge to edge */
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  background: #0a0a0a;
+}
+.net-banner-text {
+  display: inline-block;
+  padding: 3px 12px;
+  border: 1px solid rgba(240, 185, 11, 0.45);
+  border-radius: 999px;
+  background: rgba(240, 185, 11, 0.1);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  will-change: transform;
+  animation: nb-slide var(--nb-duration) ease-in-out infinite alternate;
+}
+@keyframes nb-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(100cqw - 100%));
+  }
+}
+body[data-net='main'] .net-banner {
+  display: none;
+}
+@supports not (container-type: inline-size) {
+  .net-banner {
+    text-align: center;
+  }
+  .net-banner-text {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .net-banner {
+    text-align: center;
+  }
+  .net-banner-text {
+    animation: none;
+  }
+}
+
+/* The testnet name in the network note: a marked badge that slides edge to edge across the note's text column and
+   back, forever. `left` (0 → 100%) with translateX (0 → -100%) lands the badge flush on each edge whatever its width
+   or language, so it never overflows the column. */
+.net-note.test,
+.net-note.local {
+  width: min(340px, calc(100vw - 32px));
+}
+.net-note .nn-text {
+  flex: 1;
+  min-width: 0;
+}
+.nn-track {
+  display: block;
+  overflow: hidden;
+  padding: 1px 0;
+}
+.nn-text .nn-badge {
+  position: relative;
+  left: 0;
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(240, 185, 11, 0.14);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  animation: nn-slide 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes nn-slide {
+  from {
+    left: 0;
+    transform: translateX(0);
+  }
+  to {
+    left: 100%;
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nn-badge {
+    animation: none;
+  }
+}
