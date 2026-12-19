@@ -4091,11 +4091,11 @@ canvas.hic > [drawable] {
 }
 
 /* ------------------------------------------------------------------ network note
-   Which network the page runs on, floating bottom-left (toasts use bottom-right). */
+   Which network the page runs on, floating at the left, a little above the middle (toasts use bottom-right). */
 .net-note {
   position: fixed;
   left: 16px;
-  bottom: 16px;
+  top: calc(50% - 60px);
   z-index: 40;
   display: flex;
   align-items: center;
@@ -4112,18 +4112,6 @@ canvas.hic > [drawable] {
 }
 .net-note.in {
   animation: toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.net-note .dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 3px rgba(240, 185, 11, 0.18);
-}
-.net-note.main .dot {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.18);
 }
 .nn-text {
   display: grid;
@@ -4159,8 +4147,10 @@ canvas.hic > [drawable] {
   outline: 2px solid var(--focus);
 }
 @media (max-width: 640px) {
+  /* on phones the middle of the screen is the form, so it sits at the bottom */
   .net-note {
     left: 12px;
+    top: auto;
     bottom: 12px;
     max-width: calc(100vw - 24px);
   }
@@ -4228,9 +4218,9 @@ body[data-net='main'] .net-banner {
   }
 }
 
-/* The testnet name in the network note: a marked badge that slides edge to edge across the note's text column and
-   back, forever. `left` (0 → 100%) with translateX (0 → -100%) lands the badge flush on each edge whatever its width
-   or language, so it never overflows the column. */
+/* The testnet name in the network note is carried by a small gold octopus that swims edge to edge across the
+   note's text column and back, forever, bobbing as it goes. `left` (0 → 100%) with translateX (0 → -100%) lands it
+   flush on each edge whatever the label's width or language, so it never overflows the column. */
 .net-note.test,
 .net-note.local {
   width: min(340px, calc(100vw - 32px));
@@ -4242,22 +4232,35 @@ body[data-net='main'] .net-banner {
 .nn-track {
   display: block;
   overflow: hidden;
-  padding: 1px 0;
+  padding: 4px 0 2px;
 }
 .nn-text .nn-badge {
   position: relative;
   left: 0;
   display: inline-block;
-  padding: 2px 9px;
-  border: 1px solid var(--gold);
-  border-radius: 999px;
-  background: rgba(240, 185, 11, 0.14);
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
   white-space: nowrap;
-  animation: nn-slide 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  animation: nn-slide 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.nn-swim {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  animation: nn-bob 1.05s ease-in-out infinite alternate;
+}
+.nn-swim b {
+  color: var(--gold);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.nn-octo {
+  flex: none;
+  overflow: visible;
+}
+.nn-tent {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: nn-wiggle 0.7s ease-in-out infinite alternate;
 }
 @keyframes nn-slide {
   from {
@@ -4269,8 +4272,26 @@ body[data-net='main'] .net-banner {
     transform: translateX(-100%);
   }
 }
+@keyframes nn-bob {
+  from {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+@keyframes nn-wiggle {
+  from {
+    transform: skewX(-9deg) scaleY(0.94);
+  }
+  to {
+    transform: skewX(9deg) scaleY(1.04);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .nn-badge {
+  .nn-badge,
+  .nn-swim,
+  .nn-tent {
     animation: none;
   }
 }

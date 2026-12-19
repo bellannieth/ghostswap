@@ -1183,6 +1183,8 @@ function netHidden(kind: string) {
     return false;
   }
 }
+const OCTOPUS = `<svg class="nn-octo" viewBox="0 0 40 36" width="30" height="27" aria-hidden="true"><g class="nn-tent" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 20c-3 4-6 5-7 10"/><path d="M15 22c-1 4-3 7-4 11"/><path d="M25 22c1 4 3 7 4 11"/><path d="M31 20c3 4 6 5 7 10"/></g><path d="M20 3c-8 0-13 6-13 12 0 5 4 8 13 8s13-3 13-8C33 9 28 3 20 3z" fill="currentColor"/><circle cx="15.5" cy="13.5" r="2.6" fill="#0a0a0a"/><circle cx="24.5" cy="13.5" r="2.6" fill="#0a0a0a"/><circle cx="16.3" cy="12.7" r="0.9" fill="#fff"/><circle cx="25.3" cy="12.7" r="0.9" fill="#fff"/></svg>`;
+
 function netNote() {
   const tr = trackById(S.track);
   if (!inModule() || S.error || !tr?.live || tr.id === 'route') return '';
@@ -1193,7 +1195,7 @@ function netNote() {
   const name = kind === 'main' ? t('BNB Chain') : kind === 'local' ? t('Local node') : t('BSC Testnet');
   const note =
     kind === 'main' ? t('Real tokens. Start with a small amount.') : t('Test tokens. They have no real value.');
-  return `<aside class="net-note ${kind} ${first ? 'in' : ''}" role="status"><span class="dot" aria-hidden="true"></span><span class="nn-text">${kind === 'main' ? `<b>${name}</b>` : `<span class="nn-track"><b class="nn-badge">${name}</b></span>`}<small>${note}</small></span><button class="x" data-act="netclose" data-net="${kind}" aria-label="${t('Close')}">${icon(ICON_X, 14)}</button></aside>`;
+  return `<aside class="net-note ${kind} ${first ? 'in' : ''}" role="status"><span class="nn-text">${kind === 'main' ? `<b>${name}</b>` : `<span class="nn-track"><span class="nn-badge"><span class="nn-swim">${OCTOPUS}<b>${name}</b></span></span></span>`}<small>${note}</small></span><button class="x" data-act="netclose" data-net="${kind}" aria-label="${t('Close')}">${icon(ICON_X, 14)}</button></aside>`;
 }
 
 // The moving "BSC Testnet" strip lives in index.html, outside #app, so re-renders never restart its animation.

@@ -46,12 +46,6 @@ const EXPLORER = 'https://bscscan.com';
 const KEYRING_SALT = 'ghost-agent:ghost-pay:keyring:v1';
 const MAX_RECIPIENTS = 10;
 const PERMIT_SECONDS = 30 * 60;
-/**
- * Private swap goes public only after a real swap has been seen to land on BNB Chain.
- * Until then it opens with #pay?swap=1 (and closes with #pay?swap=0) on this browser only.
- */
-const SWAP_LIVE = false;
-const SWAP_FLAG = 'ghostagent:pay:swap';
 
 type Tab = 'send' | 'shield' | 'withdraw' | 'request' | 'swap';
 type Recipient = { to: string; amount: string };
@@ -203,19 +197,6 @@ const hashParam = (k: string): string | undefined => {
 /** The request code in the URL, if the page was opened from a Ghost Pay request link (#pay?r=…). */
 const requestFromUrl = () => hashParam('r');
 
-/** Whether the Swap tab is open on this browser (see SWAP_LIVE). */
-function swapOpened(): boolean {
-  if (SWAP_LIVE) return true;
-  try {
-    const q = hashParam('swap');
-    if (q === '1') localStorage.setItem(SWAP_FLAG, '1');
-    else if (q === '0') localStorage.removeItem(SWAP_FLAG);
-    return localStorage.getItem(SWAP_FLAG) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function createPayModule(ctx: PayCtx) {
   const P = {
     sdk: undefined as Sdk | undefined,
@@ -243,7 +224,6 @@ export function createPayModule(ctx: PayCtx) {
     swapSell: '' as string, // token address (lower)
     swapBuy: '' as string,
     swapAmt: '',
-    swapOpen: swapOpened(),
     review: undefined as Review | undefined,
     activity: [] as Activity[],
     copied: '',
@@ -304,10 +284,7 @@ export function createPayModule(ctx: PayCtx) {
   // and the generic-call forwarder that executes the trade.
   const swappable = () => tokens().filter((x) => x.swapProviders?.length);
   const swapReady = () =>
-    P.swapOpen &&
-    !!P.cfg?.genericCallForwarderAddress &&
-    !!P.cfg?.genericCallLogicVerifyingKey &&
-    swappable().length >= 2;
+    !!P.cfg?.genericCallForwarderAddress && !!P.cfg?.genericCallLogicVerifyingKey && swappable().length >= 2;
   const sellToken = () => swappable().find((x) => same(x.address, P.swapSell));
   const buyOptions = (sell?: TokenRegistry) =>
     swappable().filter(
@@ -1394,7 +1371,6 @@ export function createPayModule(ctx: PayCtx) {
 
   /** Called when the user lands on #pay (or a request link). */
   function enter() {
-    P.swapOpen = swapOpened();
     applyIncoming();
     void refresh();
   }
