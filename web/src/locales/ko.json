@@ -642,5 +642,13 @@
   "Nym · strict": "Nym · 엄격",
   "Nym": "Nym",
   "Reload and retry": "새로 고침 후 다시 시도",
-  "Hides your IP address, on every module": "모든 모듈에서 IP 주소를 숨깁니다"
+  "Hides your IP address, on every module": "모든 모듈에서 IP 주소를 숨깁니다",
+  "Pool liquidity must be between 0% and {max}% of the raise.": "풀 유동성은 모금액의 0%에서 {max}% 사이여야 합니다.",
+  "To Ghost Swap pool": "Ghost Swap 풀로",
+  "none": "없음",
+  "Trading in sealed batches": "밀봉 배치로 거래 중",
+  "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "이 런칭은 판매 가격으로 Ghost Swap 풀을 열었습니다: {tok} {sym}와 {usd} gUSD, 영구 잠금. 풀 {addr} · 현재가 {p} gUSD · 배치 #{b}.",
+  "Ghost Swap pool (% of raise)": "Ghost Swap 풀 (모금액의 %)",
+  "0 to {max}": "0~{max}",
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "성공하면 모금액의 해당 비율과 그에 맞는 신규 토큰으로 판매 가격에 Ghost Swap 풀이 열려, 토큰이 첫 블록부터 밀봉 배치로 거래됩니다. 이 유동성은 잠겨 있어 아무도, 나조차도 꺼낼 수 없습니다."
 }

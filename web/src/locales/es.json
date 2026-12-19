@@ -642,5 +642,13 @@
   "Nym · strict": "Nym · estricto",
   "Nym": "Nym",
   "Reload and retry": "Recargar y reintentar",
-  "Hides your IP address, on every module": "Oculta tu dirección IP en todos los módulos"
+  "Hides your IP address, on every module": "Oculta tu dirección IP en todos los módulos",
+  "Pool liquidity must be between 0% and {max}% of the raise.": "La liquidez del pool debe estar entre el 0% y el {max}% de lo recaudado.",
+  "To Ghost Swap pool": "Al pool de Ghost Swap",
+  "none": "ninguno",
+  "Trading in sealed batches": "Operando en lotes sellados",
+  "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "Este lanzamiento abrió un pool de Ghost Swap al precio de venta: {tok} {sym} y {usd} gUSD, bloqueados para siempre. Pool {addr} · spot {p} gUSD · lote #{b}.",
+  "Ghost Swap pool (% of raise)": "Pool de Ghost Swap (% de lo recaudado)",
+  "0 to {max}": "0 a {max}",
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "Si tiene éxito, esa parte de lo recaudado y los nuevos tokens correspondientes abren un pool de Ghost Swap al precio de venta, así tu token se opera en lotes sellados desde el primer bloque. Esta liquidez queda bloqueada: nadie puede retirarla, ni siquiera tú."
 }

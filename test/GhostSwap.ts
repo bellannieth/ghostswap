@@ -38,7 +38,12 @@ void describe('Ghost Swap', async function () {
   async function deploy() {
     const gbnb = await viem.deployContract('GhostToken', ['Ghost BNB', 'gBNB', 10n * U]);
     const gusd = await viem.deployContract('GhostToken', ['Ghost USD', 'gUSD', 10_000n * U]);
-    const pool = await viem.deployContract('GhostPool', [gbnb.address, gusd.address, BATCH_SECONDS]);
+    const pool = await viem.deployContract('GhostPool', [
+      gbnb.address,
+      gusd.address,
+      BATCH_SECONDS,
+      deployer.account.address,
+    ]);
     await gbnb.write.mint([pool.address, R0]);
     await gusd.write.mint([pool.address, R1]);
     await pool.write.initialize([R0, R1]);

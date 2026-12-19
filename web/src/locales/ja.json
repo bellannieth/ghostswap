@@ -642,5 +642,13 @@
   "Nym · strict": "Nym · 厳格",
   "Nym": "Nym",
   "Reload and retry": "再読み込みして再試行",
-  "Hides your IP address, on every module": "すべてのモジュールで IP アドレスを隠します"
+  "Hides your IP address, on every module": "すべてのモジュールで IP アドレスを隠します",
+  "Pool liquidity must be between 0% and {max}% of the raise.": "プールの流動性は調達額の 0% から {max}% の間にしてください。",
+  "To Ghost Swap pool": "Ghost Swap プールへ",
+  "none": "なし",
+  "Trading in sealed batches": "密封バッチで取引中",
+  "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "このローンチは販売価格で Ghost Swap プールを開設しました: {tok} {sym} と {usd} gUSD、永久ロック。プール {addr} · 現在値 {p} gUSD · バッチ #{b}。",
+  "Ghost Swap pool (% of raise)": "Ghost Swap プール（調達額の %）",
+  "0 to {max}": "0〜{max}",
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "成功すると、調達額のその割合と対応する新規トークンで販売価格の Ghost Swap プールが開設され、トークンは最初のブロックから密封バッチで取引されます。この流動性はロックされ、あなたを含め誰も引き出せません。"
 }

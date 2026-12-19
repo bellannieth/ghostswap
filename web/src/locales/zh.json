@@ -642,5 +642,13 @@
   "Nym · strict": "Nym · 严格",
   "Nym": "Nym",
   "Reload and retry": "重新加载并重试",
-  "Hides your IP address, on every module": "隐藏你的 IP 地址，覆盖所有模块"
+  "Hides your IP address, on every module": "隐藏你的 IP 地址，覆盖所有模块",
+  "Pool liquidity must be between 0% and {max}% of the raise.": "资金池流动性须为募集额的 0% 到 {max}%。",
+  "To Ghost Swap pool": "注入 Ghost Swap 资金池",
+  "none": "无",
+  "Trading in sealed batches": "已开启密封批次交易",
+  "This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.": "本次发行已按发售价开设 Ghost Swap 资金池：{tok} {sym} 与 {usd} gUSD，永久锁定。资金池 {addr} · 现价 {p} gUSD · 批次 #{b}。",
+  "Ghost Swap pool (% of raise)": "Ghost Swap 资金池（募集额 %）",
+  "0 to {max}": "0 到 {max}",
+  "On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.": "发行成功后，这部分募集额与相应数量的新代币将按发售价开设 Ghost Swap 资金池，让你的代币从第一个区块起就以密封批次交易。这部分流动性被锁定：任何人都无法取出，包括你自己。"
 }

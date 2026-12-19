@@ -152,6 +152,12 @@ Anyone can create a launch: a new confidential token, a sale supply, a soft cap,
    creator supply, which is public. Tokens are minted only on success.
 5. **Refunds.** Below the soft cap, or with fewer than 3 bidders, every bidder can claim a full refund. With fewer than
    3 bidders nothing is decrypted at all.
+6. **A market from the first block.** The creator chooses, up front and in public, a share of the raise (0 to 50%) for
+   liquidity. On success, `finalize` deploys a Ghost Swap pool for the new token against gUSD, sends it that share of
+   the raise, and mints `saleSupply × share ÷ total` new tokens to it, so the pool opens at exactly the sale price
+   (rounded down in tokens, so never below it). The launch contract is the pool's only owner and can only initialize it
+   once; it has no way to take liquidity out, so the liquidity is locked for good. The creator receives the rest of
+   the raise. From the next block, the token trades only in sealed batches, so there is no first-block snipe to win.
 
 Anyone can verify the rule: the total and the supply are public, so the price is checkable, and the cap, the refund
 and the allocation formula are in the contract code.
@@ -176,9 +182,12 @@ and the allocation formula are in the contract code.
 - **Live check.** A launch on BSC Testnet with bids of 20, 30 and 150 gUSD and a 100 gUSD cap decrypted to a total of
   exactly 150 through the Zama KMS: the cap is enforced under encryption on the real network.
 
-### 4.5 Next step
+### 4.5 Keeping it moving
 
-Seed a Ghost Swap pool for each successful launch, so the token trades in sealed batches from its first block.
+A keeper (`keeper/`) closes and settles Ghost Swap batches, closes and finalizes launches at their deadline, and picks
+up each launch's pool as soon as it exists. It uses only functions anyone may call, and every total it submits is
+checked against the KMS proof, so running one needs no trust: it spends gas, nothing else. If it stops, anyone can
+still close a batch or a launch from the website.
 
 ## 5. Ghost Pay: private payments with AnomaPay
 
@@ -384,6 +393,7 @@ Ghost Pay is already on mainnet. For the FHE modules:
 1. **Real assets.** Replace the test tokens with wrapped confidential tokens (for example cUSDT and a wrapped BNB) and
    remove the faucets.
 2. **LP shares** for Ghost Swap, so anyone can add and remove liquidity priced from the public reserves.
-3. **A keeper** that closes and settles batches and launches on time.
+3. **A keeper** that runs redundantly (several operators, each paying its own gas), since the one in `keeper/` is a
+   single process.
 4. **Anonymity-set policy.** Raise the minimum number of orders and bidders, and consider requiring distinct traders.
 5. **An audit** of the FHE access-control rules and of the settlement and allocation rounding.

@@ -32,14 +32,15 @@ work until the real flow ships.
 
 ## Contracts
 
-| Contract                                                   | Purpose                                                                                              |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`GhostPool.sol`](contracts/GhostPool.sol)                 | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims                    |
-| [`GhostToken.sol`](contracts/GhostToken.sol)               | Confidential test token: encrypted balances, operators, faucet                                       |
-| [`GhostLaunch.sol`](contracts/GhostLaunch.sol)             | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations              |
-| [`GhostBNB.sol`](contracts/GhostBNB.sol)                   | Confidential wrapped BNB: encrypted balances, proof-checked unwraps                                  |
-| [`GhostRaise.sol`](contracts/GhostRaise.sol)               | Flap Pool Launch Launcher with sealed contributions; hands the whole raise to Flap as pool liquidity |
-| [`GhostRaiseFactory.sol`](contracts/GhostRaiseFactory.sol) | Flap Launcher factory that Flap's Portal calls to create each raise                                  |
+| Contract                                                   | Purpose                                                                                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`GhostPool.sol`](contracts/GhostPool.sol)                 | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims                                                                  |
+| [`GhostToken.sol`](contracts/GhostToken.sol)               | Confidential test token: encrypted balances, operators, faucet                                                                                     |
+| [`GhostLaunch.sol`](contracts/GhostLaunch.sol)             | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations, and a Ghost Swap pool seeded at the sale price on success |
+| [`GhostPoolFactory.sol`](contracts/GhostPoolFactory.sol)   | Deploys the Ghost Swap pool for each successful launch (kept separate for the 24 KB size limit)                                                    |
+| [`GhostBNB.sol`](contracts/GhostBNB.sol)                   | Confidential wrapped BNB: encrypted balances, proof-checked unwraps                                                                                |
+| [`GhostRaise.sol`](contracts/GhostRaise.sol)               | Flap Pool Launch Launcher with sealed contributions; hands the whole raise to Flap as pool liquidity                                               |
+| [`GhostRaiseFactory.sol`](contracts/GhostRaiseFactory.sol) | Flap Launcher factory that Flap's Portal calls to create each raise                                                                                |
 
 Deployed addresses are in [`web/public/deployments/97.json`](web/public/deployments) and linked in the site footer.
 
@@ -70,6 +71,22 @@ npm run dev
 
 Then open `http://127.0.0.1:5173/?chain=31337` with a wallet pointed at `http://127.0.0.1:8545`.
 
+## Keeper
+
+Batches and launches close on time without anyone pressing a button if a keeper runs. Each pass it settles any batch
+left half-done, closes every pool's batch once it has enough orders and time, closes and finalizes every launch past its
+deadline, and starts tending each new launch's pool. Every call it makes is open to anyone, and the contracts check the
+KMS decryption proof, so the keeper can't change a result; it only pays the gas.
+
+```bash
+KEEPER_PRIVATE_KEY=0x... npm run keeper            # BSC Testnet, a pass every 15 s until stopped
+KEEPER_PRIVATE_KEY=0x... npm run keeper -- --once  # one pass, for cron
+CHAIN_ID=31337 KEEPER_PRIVATE_KEY=0x... npm run keeper  # against `npm run chain`
+```
+
+Use a fresh key that holds a little tBNB and nothing else. Optional settings: `RPC_URL`, `KEEPER_INTERVAL` (seconds)
+and `GAS_PRICE_GWEI`. The code is in [`keeper/`](keeper).
+
 ## Deploy to BSC Testnet
 
 ```bash
@@ -84,7 +101,8 @@ npx hardhat keystore set DEPLOYER_PRIVATE_KEY
 npm run deploy:bscTestnet
 ```
 
-To add Ghost Launch to an existing deployment without touching the swap contracts:
+To add Ghost Launch (and the pool factory it uses) to an existing deployment without touching the swap contracts, or to
+replace an older launchpad:
 
 ```bash
 npm run deploy:launch:bscTestnet
@@ -117,6 +135,10 @@ It covers:
 - full refunds of ghosts that never fire
 - per-address ghost limits and expiry
 - the gas bound with every ghost slot in use
+
+`test/GhostLaunch.ts` covers sealed bids, caps, refunds and allocations, and the Ghost Swap pool a launch seeds: its
+reserves, its opening price (equal to the sale price), that nobody can re-seed it, and a first sealed batch trading the
+new token. `test/Keeper.ts` runs the keeper against the same contracts, including a relayer outage it recovers from.
 
 ## Stack
 

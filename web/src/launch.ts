@@ -3,6 +3,7 @@
 import { type Address, type Hex, type WalletClient, parseUnits } from 'viem';
 
 import { GhostLaunchAbi } from './abi/GhostLaunch';
+import { GhostPoolAbi } from './abi/GhostPool';
 import { GhostTokenAbi } from './abi/GhostToken';
 import { type Deployment, getFhevm, publicClient } from './chain';
 import { t } from './i18n';
@@ -47,6 +48,8 @@ type Launch = {
   state: number; // 0 Open, 1 Closing, 2 Succeeded, 3 Failed
   raised: Hex;
   totalRaised: bigint;
+  liquidityBps: number; // share of the raise that seeds a Ghost Swap pool, basis points
+  pool: Address; // that pool, once the launch succeeded (zero address if none)
   name: string;
   symbol: string;
 };
@@ -54,6 +57,8 @@ type Launch = {
 const U = 1_000_000n;
 const DEC = 6;
 const DURATIONS = [5, 60, 1440, 4320] as const; // minutes
+const MAX_LIQUIDITY_PCT = 50; // GhostLaunch.MAX_LIQUIDITY_BPS / 100
+const hasPool = (l: Launch) => l.state === 2 && !/^0x0*$/.test(l.pool);
 const names = new Map<string, { name: string; symbol: string }>(); // token -> metadata (immutable)
 
 export function createLaunchModule(ctx: LaunchCtx) {
@@ -69,7 +74,8 @@ export function createLaunchModule(ctx: LaunchCtx) {
     minBidders: 3,
     loaded: false,
     bid: '',
-    form: { name: '', symbol: '', supply: '1000000', creator: '0', soft: '1000', cap: '2000', mins: 60 },
+    form: { name: '', symbol: '', supply: '1000000', creator: '0', soft: '1000', cap: '2000', liq: '20', mins: 60 },
+    pool: undefined as { reserve0: bigint; reserve1: bigint; batch: bigint } | undefined,
   };
 
   const lp = () => ctx.dep()?.launchpad;
@@ -95,7 +101,14 @@ export function createLaunchModule(ctx: LaunchCtx) {
       meta = { name, symbol };
       names.set(raw.token, meta);
     }
-    return { id, ...raw, bidders: Number(raw.bidders), state: Number(raw.state), ...meta };
+    return {
+      id,
+      ...raw,
+      bidders: Number(raw.bidders),
+      state: Number(raw.state),
+      liquidityBps: Number(raw.liquidityBps),
+      ...meta,
+    };
   }
 
   async function refresh() {
@@ -151,7 +164,17 @@ export function createLaunchModule(ctx: LaunchCtx) {
       ]);
       Object.assign(L, { operatorOk: op, hasBid, claimed, contribution, tokenBal });
     } else Object.assign(L, { operatorOk: false, hasBid: false, claimed: false, contribution: undefined });
+    L.pool = l && hasPool(l) ? await readPool(l.pool) : undefined;
     L.loaded = true;
+  }
+
+  async function readPool(pool: Address) {
+    const [reserve0, reserve1, batch] = await Promise.all([
+      publicClient.readContract({ address: pool, abi: GhostPoolAbi, functionName: 'reserve0' }),
+      publicClient.readContract({ address: pool, abi: GhostPoolAbi, functionName: 'reserve1' }),
+      publicClient.readContract({ address: pool, abi: GhostPoolAbi, functionName: 'currentBatch' }),
+    ]);
+    return { reserve0, reserve1, batch };
   }
 
   // ------------------------------------------------------------ actions
@@ -181,8 +204,15 @@ export function createLaunchModule(ctx: LaunchCtx) {
       }
       if (!name || name.length > 32) return ctx.toast(t('Give the token a name (up to 32 characters).'), 'err');
       if (!/^[A-Z0-9]{1,10}$/.test(symbol)) return ctx.toast(t('The symbol must be 1 to 10 letters or digits.'), 'err');
-      if (!supply || !soft || !cap || creator < 0n || creator + supply >= 2n ** 64n)
+      if (!supply || !soft || !cap || creator < 0n || creator + supply + supply / 2n >= 2n ** 64n)
         return ctx.toast(t('Check the numbers: supply, soft cap and wallet cap must be above zero.'), 'err');
+      const liqPct = Number(f.liq.trim() || '0');
+      if (!Number.isFinite(liqPct) || liqPct < 0 || liqPct > MAX_LIQUIDITY_PCT)
+        return ctx.toast(
+          t('Pool liquidity must be between 0% and {max}% of the raise.', { max: MAX_LIQUIDITY_PCT }),
+          'err',
+        );
+      const liquidityBps = Math.round(liqPct * 100);
       const ok = await ctx.send(t('Create launch {sym}', { sym: symbol }), () =>
         ctx.write('createLaunch', lp()!, GhostLaunchAbi, [
           name,
@@ -192,6 +222,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
           soft,
           cap,
           BigInt(f.mins * 60),
+          liquidityBps,
         ]),
       );
       if (ok) {
@@ -434,10 +465,36 @@ export function createLaunchModule(ctx: LaunchCtx) {
         <div><small>${t('Wallet cap')}</small><b>${fmt(l.walletCap, 0)}</b></div>
         <div><small>${t('Bidders')}</small><b>${l.bidders} <span class="muted">/ ${t('min {n}', { n: L.minBidders })}</span></b></div>
         ${result}
+        <div><small>${t('To Ghost Swap pool')}</small><b>${l.liquidityBps ? `${l.liquidityBps / 100}%` : t('none')}</b></div>
       </div>
+      ${poolNote(l)}
       ${mine}
       <div style="margin-top:16px">${actionArea(l)}</div>
     </section>`;
+  }
+
+  /** After a successful launch: the sealed-batch pool it opened, seeded at the sale price. */
+  function poolNote(l: Launch): string {
+    if (!hasPool(l) || !L.pool) return '';
+    const p = L.pool;
+    const spot = p.reserve0 ? (p.reserve1 * U) / p.reserve0 : 0n;
+    const addr = ctx.explorer
+      ? `<a href="${ctx.explorer}/address/${l.pool}" target="_blank" rel="noopener">${ctx.short(l.pool)}</a>`
+      : ctx.short(l.pool);
+    return `<div style="margin-top:14px">
+      <div class="step-title">${t('Trading in sealed batches')}</div>
+      <p class="hint">${t(
+        'This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.',
+        {
+          tok: fmt(p.reserve0, 0),
+          sym: esc(l.symbol),
+          usd: fmt(p.reserve1, 0),
+          addr,
+          p: spot >= U ? fmt(spot, 2) : fmt(spot, 6),
+          b: String(p.batch),
+        },
+      )}</p>
+    </div>`;
   }
 
   function listCard(): string {
@@ -496,10 +553,12 @@ export function createLaunchModule(ctx: LaunchCtx) {
         ${field('l-creator', t('Creator tokens'), f.creator, t('public'))}
         ${field('l-soft', t('Soft cap (gUSD)'), f.soft)}
         ${field('l-cap', t('Wallet cap (gUSD)'), f.cap)}
+        ${field('l-liq', t('Ghost Swap pool (% of raise)'), f.liq, t('0 to {max}', { max: MAX_LIQUIDITY_PCT }))}
       </div>
       <div class="field"><label><span>${t('Bidding stays open for')}</span></label><div class="seg">${dur}</div></div>
       ${action}
       <p class="hint">${t('Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.')}</p>
+      <p class="hint">${t('On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.')}</p>
     </section>`;
   }
 

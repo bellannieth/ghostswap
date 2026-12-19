@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { network } from 'hardhat';
-import { encodeAbiParameters, type Hex } from 'viem';
+import { encodeAbiParameters, getAddress, type Hex, zeroAddress } from 'viem';
 
 const U = 1_000_000n; // 6 decimals
 const DURATION = 600n;
@@ -10,6 +10,7 @@ const SALE = 1_000_000n * U; // 1,000,000 tokens for sale
 const CREATOR = 50_000n * U;
 const SOFT_CAP = 1_000n * U;
 const WALLET_CAP = 5_000n * U;
+const POOL_BATCH_SECONDS = 60n;
 
 void describe('Ghost Launch', async function () {
   const connection = await network.create();
@@ -17,18 +18,20 @@ void describe('Ghost Launch', async function () {
   const wallets = await viem.getWalletClients();
   const [creator, alice, bob, carol, dave] = wallets;
 
-  async function deploy(softCap = SOFT_CAP) {
+  async function deploy(softCap = SOFT_CAP, liquidityBps = 0) {
     const gusd = await viem.deployContract('GhostToken', ['Ghost USD', 'gUSD', 10_000n * U]);
-    const launchpad = await viem.deployContract('GhostLaunch', [gusd.address]);
+    const factory = await viem.deployContract('GhostPoolFactory');
+    const launchpad = await viem.deployContract('GhostLaunch', [gusd.address, factory.address, POOL_BATCH_SECONDS]);
     const until = BigInt(Math.floor(Date.now() / 1000)) + 365n * 86400n;
     for (const w of [alice, bob, carol, dave]) {
       const tw = await viem.getContractAt('GhostToken', gusd.address, { client: { wallet: w } });
       await tw.write.faucet();
       await tw.write.setOperator([launchpad.address, Number(until)]);
     }
-    await launchpad.write.createLaunch(['Ghost Pepe', 'GPEPE', SALE, CREATOR, softCap, WALLET_CAP, DURATION], {
-      account: creator.account,
-    });
+    await launchpad.write.createLaunch(
+      ['Ghost Pepe', 'GPEPE', SALE, CREATOR, softCap, WALLET_CAP, DURATION, liquidityBps],
+      { account: creator.account },
+    );
     const info = await launchpad.read.getLaunch([0n]);
     const meme = await viem.getContractAt('GhostToken', info.token);
     return { gusd, launchpad, meme };
@@ -148,6 +151,84 @@ void describe('Ghost Launch', async function () {
     assert.equal(await balance(gusd, alice.account.address), 10_000n * U);
   });
 
+  void it('seeds a locked Ghost Swap pool at the launch price, and the token trades in sealed batches', async function () {
+    const { gusd, launchpad, meme } = await deploy(SOFT_CAP, 2_000); // 20% of the raise goes to the pool
+    await bid(launchpad, alice, 1_000n * U);
+    await bid(launchpad, bob, 3_000n * U);
+    await bid(launchpad, carol, 5_000n * U);
+    const done = await closeAndFinalize(launchpad);
+    const total = 9_000n * U;
+    const toPool = (total * 2_000n) / 10_000n; // 1,800 gUSD
+    const poolTokens = (SALE * toPool) / total; // 200,000 tokens: same price as the sale
+    assert.equal(done.state, 2);
+    assert.equal(done.liquidityBps, 2_000);
+
+    // The creator gets the raise minus the pool's share; the pool holds exactly its seed.
+    assert.equal(await balance(gusd, creator.account.address), total - toPool);
+    const pool = await viem.getContractAt('GhostPool', done.pool);
+    assert.equal(await pool.read.initialized(), true);
+    assert.equal((await pool.read.token0()).toLowerCase(), meme.address.toLowerCase());
+    assert.equal((await pool.read.token1()).toLowerCase(), gusd.address.toLowerCase());
+    assert.equal(await pool.read.reserve0(), poolTokens);
+    assert.equal(await pool.read.reserve1(), toPool);
+    assert.equal(await pool.read.owner(), getAddress(launchpad.address));
+    // Opening spot price == sale price (both in gUSD per token, 1e6 scale).
+    assert.equal(await pool.read.spotPrice(), await launchpad.read.priceOf([0n]));
+    assert.equal(await meme.read.totalMinted(), SALE + CREATOR + poolTokens);
+    await assert.rejects(pool.write.initialize([1n, 1n]), /NotOwner/);
+
+    // Bidders claim and trade the new token in the first batch: two sell tokens, one buys with gUSD.
+    await launchpad.write.claimMany([0n, [alice.account.address, bob.account.address, carol.account.address]]);
+    const until = BigInt(Math.floor(Date.now() / 1000)) + 365n * 86400n;
+    for (const w of [alice, bob, carol]) {
+      for (const tk of [meme, gusd]) {
+        const tw = await viem.getContractAt('GhostToken', tk.address, { client: { wallet: w } });
+        await tw.write.setOperator([pool.address, Number(until)]);
+      }
+    }
+    const order = async (w: (typeof wallets)[number], a0: bigint, a1: bigint) => {
+      const enc = await fhevm.client.encryptValues({
+        values: [
+          { type: 'euint64', value: a0 },
+          { type: 'euint64', value: a1 },
+        ],
+        contractAddress: pool.address,
+        userAddress: w.account.address,
+      });
+      const p = await viem.getContractAt('GhostPool', pool.address, { client: { wallet: w } });
+      await p.write.placeOrder([enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof]);
+    };
+    await order(alice, 50_000n * U, 0n);
+    await order(bob, 100_000n * U, 0n);
+    await order(carol, 0n, 500n * U);
+    await networkHelpers.time.increase(Number(POOL_BATCH_SECONDS));
+    await pool.write.closeBatch();
+    const b = await pool.read.getBatch([0n]);
+    const res = await fhevm.client.decryptPublicValuesWithSignatures({ encryptedValues: [b.in0, b.in1] });
+    await pool.write.settleBatch([
+      0n,
+      res.checkSignaturesArgs.abiEncodedCleartexts,
+      res.checkSignaturesArgs.decryptionProof,
+    ]);
+    const settled = await pool.read.getBatch([0n]);
+    assert.equal(settled.state, 2);
+    assert.equal(settled.total0, 150_000n * U);
+    assert.equal(settled.total1, 500n * U);
+    // Net selling pushed the price below the sale price.
+    assert.ok(settled.priceAfter < (await launchpad.read.priceOf([0n])));
+  });
+
+  void it('opens no pool when the creator chooses no liquidity', async function () {
+    const { gusd, launchpad } = await deploy();
+    await bid(launchpad, alice, 1_000n * U);
+    await bid(launchpad, bob, 1_000n * U);
+    await bid(launchpad, carol, 1_000n * U);
+    const done = await closeAndFinalize(launchpad);
+    assert.equal(done.state, 2);
+    assert.equal(done.pool, zeroAddress);
+    assert.equal(await balance(gusd, creator.account.address), 3_000n * U);
+  });
+
   void it('enforces the deadline, the proof and the parameters', async function () {
     const { launchpad, meme } = await deploy();
     await assert.rejects(launchpad.write.close([0n]), /NotEnded/);
@@ -168,8 +249,10 @@ void describe('Ghost Launch', async function () {
     const mw = await viem.getContractAt('GhostToken', meme.address, { client: { wallet: alice } });
     await assert.rejects(mw.write.faucet(), /NoFaucet/);
 
-    await assert.rejects(launchpad.write.createLaunch(['', 'X', SALE, 0n, 1n, 1n, DURATION]), /BadParams/);
-    await assert.rejects(launchpad.write.createLaunch(['A', 'X', SALE, 0n, 1n, 1n, 30n]), /BadParams/);
-    await assert.rejects(launchpad.write.createLaunch(['A', 'X', 0n, 0n, 1n, 1n, DURATION]), /BadParams/);
+    await assert.rejects(launchpad.write.createLaunch(['', 'X', SALE, 0n, 1n, 1n, DURATION, 0]), /BadParams/);
+    await assert.rejects(launchpad.write.createLaunch(['A', 'X', SALE, 0n, 1n, 1n, 30n, 0]), /BadParams/);
+    await assert.rejects(launchpad.write.createLaunch(['A', 'X', 0n, 0n, 1n, 1n, DURATION, 0]), /BadParams/);
+    // At most half the raise can go to the pool.
+    await assert.rejects(launchpad.write.createLaunch(['A', 'X', SALE, 0n, 1n, 1n, DURATION, 5_001]), /BadParams/);
   });
 });

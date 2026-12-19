@@ -6,6 +6,7 @@ for (const [file, name] of [
   ['GhostPool', 'GhostPool'],
   ['GhostToken', 'GhostToken'],
   ['GhostLaunch', 'GhostLaunch'],
+  ['GhostPoolFactory', 'GhostPoolFactory'],
   ['GhostBNB', 'GhostBNB'],
   ['GhostRaise', 'GhostRaise'],
   ['GhostRaiseFactory', 'GhostRaiseFactory'],
