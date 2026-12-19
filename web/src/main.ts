@@ -30,6 +30,7 @@ import { lang, setLang, t } from './i18n';
 import { TRACKS, type Track, type TrackId, trackById } from './tracks';
 import { bindDocs, docsHtml } from './docs';
 import { createLaunchModule } from './launch';
+import { createRaiseModule } from './raise';
 import { createPayModule } from './pay';
 import { type WalletOption, restoreBinanceQr, walletOptions } from './wallets';
 
@@ -270,6 +271,7 @@ async function refresh() {
   await Promise.all([refreshFeed(), refreshMine()]);
   S.loaded = true;
   if (S.track === 'launch') await Launch.refresh();
+  if (S.track === 'raise') await Raise.refresh();
   render();
 }
 
@@ -559,7 +561,7 @@ async function send(label: string, fn: () => Promise<Hex>): Promise<boolean> {
   }
 }
 
-function write(fn: string, address: Address, abi: unknown, args: unknown[]) {
+function write(fn: string, address: Address, abi: unknown, args: unknown[], value?: bigint) {
   return S.wallet!.writeContract({
     address,
     abi: abi as typeof GhostPoolAbi,
@@ -567,7 +569,8 @@ function write(fn: string, address: Address, abi: unknown, args: unknown[]) {
     args: args as [],
     account: S.account!,
     chain,
-  });
+    ...(value ? { value } : {}),
+  } as Parameters<WalletClient['writeContract']>[0]);
 }
 
 async function busy(tag: string, fn: () => Promise<unknown>) {
@@ -871,6 +874,33 @@ const Launch = createLaunchModule({
   gasOptions,
 });
 
+// ================================================================ Ghost Raise
+
+const Raise = createRaiseModule({
+  dep: () => S.dep,
+  account: () => S.account,
+  wallet: () => S.wallet,
+  busyTag: () => S.busy,
+  gas: () => S.gas,
+  loaded: () => S.loaded,
+  chainTime: () => S.chainTime || Math.floor(Date.now() / 1000),
+  isLocal: IS_LOCAL,
+  explorer: EXPLORER,
+  revealed: S.revealed,
+  render: () => render(),
+  toast,
+  send,
+  write,
+  busy,
+  errMsg,
+  encryptingMsg,
+  sealed: (h, w) => sealed(h, w),
+  fmt,
+  esc,
+  short,
+  gasOptions,
+});
+
 // ================================================================ Ghost Pay
 
 /** True on the Ghost Pay page, which runs on BNB Chain mainnet instead of BSC Testnet. */
@@ -1025,7 +1055,7 @@ function moduleHero(tr: Track) {
     !tr.live || tr.id === 'pay'
       ? ''
       : S.account
-        ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : t('Place a sealed order')} →</button>`
+        ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : tr.id === 'raise' ? t('Create a raise') : t('Place a sealed order')} →</button>`
         : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
   return `<section class="module-hero">
     <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.mainnet ? t('Live on BNB Chain') : t('Live on BSC Testnet')}</span></div>
@@ -1037,6 +1067,7 @@ function moduleHero(tr: Track) {
 
 function liveModule(tr: Track) {
   if (tr.id === 'launch') return Launch.appView();
+  if (tr.id === 'raise') return Raise.appView();
   if (tr.id === 'pay') return Pay.appView();
   return `<div class="grid">
       <div class="stack">${tradeCard()}${walletCard()}</div>
@@ -1298,7 +1329,7 @@ function footer() {
     <a href="https://anomapay.app" target="_blank" rel="noopener">AnomaPay</a>
   </footer>`;
   return `<footer>
-    <span>${t('Pool {a}', { a: link(S.dep?.pool) })}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>${S.dep?.launchpad ? `<span>${t('Launchpad {a}', { a: link(S.dep.launchpad) })}</span>` : ''}
+    <span>${t('Pool {a}', { a: link(S.dep?.pool) })}</span><span>gBNB ${link(S.dep?.token0)}</span><span>gUSD ${link(S.dep?.token1)}</span>${S.dep?.launchpad ? `<span>${t('Launchpad {a}', { a: link(S.dep.launchpad) })}</span>` : ''}${S.dep?.gwbnb ? `<span>gwBNB ${link(S.dep.gwbnb)}</span>` : ''}
     <span>${t('Test tokens only. No real value.')}</span>
   </footer>`;
 }
@@ -1323,6 +1354,7 @@ function bind() {
         render();
       } else if (a === 'cta') {
         if (S.track === 'launch') return Launch.scrollToCreate();
+        if (S.track === 'raise') return Raise.scrollToCreate();
         document
           .querySelector('[aria-label="' + t('Trade') + '"]')
           ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1387,6 +1419,7 @@ function bind() {
     .forEach((el) => el.addEventListener('click', () => cancelGhost(BigInt(el.dataset.cancelghost!))));
 
   Launch.bind(app);
+  Raise.bind(app);
   Pay.bind(app);
   bindDocs(app);
 
@@ -1415,13 +1448,15 @@ async function boot() {
     S.nav = false;
     render();
     window.scrollTo({ top: 0 });
-    if (!S.docs && S.track === 'launch') refresh().catch(() => {});
+    if (!S.docs && (S.track === 'launch' || S.track === 'raise')) refresh().catch(() => {});
     if (onPay()) Pay.enter();
   });
   render();
   if (onPay()) Pay.enter();
   try {
     S.dep = await loadDeployment();
+    // Ghost Raise is listed as live only where its contracts are deployed.
+    trackById('raise')!.live = !!S.dep.raiseFactory;
   } catch (e) {
     S.error = errMsg(e);
     render();
@@ -1450,6 +1485,7 @@ async function boot() {
     S.now = Math.floor(Date.now() / 1000);
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
     if (!S.docs && S.track === 'launch') Launch.tick();
+    if (!S.docs && S.track === 'raise') Raise.tick();
     const el = document.querySelector('.card[aria-live] .stamp');
     if (el && !S.busy) {
       const { secsLeft, ready } = batchCountdown();

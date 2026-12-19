@@ -34,6 +34,7 @@ contract GhostBNB is ZamaMultiChainConfig {
     }
 
     Withdrawal[] private _withdrawals;
+    mapping(address => uint256[]) private _withdrawalIds;
 
     /// @notice Total units in circulation. Equals the BNB held here, divided by UNIT.
     uint256 public totalSupply;
@@ -67,6 +68,11 @@ contract GhostBNB is ZamaMultiChainConfig {
     function getWithdrawal(uint256 id) external view returns (Withdrawal memory) {
         if (id >= _withdrawals.length) revert UnknownWithdrawal();
         return _withdrawals[id];
+    }
+
+    /// @notice Withdrawal ids of `who`, oldest first, so a wallet can finish a pending one later.
+    function withdrawalIdsOf(address who) external view returns (uint256[] memory) {
+        return _withdrawalIds[who];
     }
 
     function withdrawalCount() external view returns (uint256) {
@@ -107,6 +113,7 @@ contract GhostBNB is ZamaMultiChainConfig {
         FHE.makePubliclyDecryptable(ok);
         id = _withdrawals.length;
         _withdrawals.push(Withdrawal({to: msg.sender, amount: amount, ok: ok, done: false}));
+        _withdrawalIds[msg.sender].push(id);
         emit WithdrawRequested(id, msg.sender, amount, FHE.toBytes32(ok));
     }
 

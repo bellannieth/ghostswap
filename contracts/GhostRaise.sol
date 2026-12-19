@@ -125,6 +125,7 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     }
 
     ClaimRequest[] private _claims;
+    mapping(address => uint256[]) private _claimIds;
 
     bool private _launching;
     bool private _distributed;
@@ -226,18 +227,57 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
         return _claims[id];
     }
 
+    /// @notice Claim request ids of `who`, oldest first, so a wallet can finish a pending request later.
+    function claimIdsOf(address who) external view returns (uint256[] memory) {
+        return _claimIds[who];
+    }
+
+    struct Summary {
+        address creator;
+        string name;
+        string symbol;
+        uint64 softCap;
+        uint64 walletCap;
+        uint64 endsAt;
+        uint16 poolBps;
+        uint16 creatorBps;
+        State state;
+        uint32 contributors;
+        uint64 totalRaised;
+        uint64 fundedAt;
+        uint256 withdrawId;
+        address token;
+        euint64 raised;
+    }
+
+    /// @notice Everything a page needs about this raise in one call.
+    function summary() external view returns (Summary memory) {
+        return
+            Summary({
+                creator: creator,
+                name: name,
+                symbol: symbol,
+                softCap: softCap,
+                walletCap: walletCap,
+                endsAt: endsAt,
+                poolBps: poolBps,
+                creatorBps: creatorBps,
+                state: state,
+                contributors: contributors,
+                totalRaised: totalRaised,
+                fundedAt: fundedAt,
+                withdrawId: withdrawId,
+                token: token,
+                raised: _raised
+            });
+    }
+
     function poolToken() public view returns (uint256) {
         return (TOTAL_SUPPLY * poolBps) / 10000;
     }
 
     function creatorToken() public view returns (uint256) {
         return (TOTAL_SUPPLY * creatorBps) / 10000;
-    }
-
-    /// @notice Opening price on Flap in wei per whole token, once the total is known.
-    function openingPrice() external view returns (uint256) {
-        if (totalRaised == 0) return 0;
-        return (uint256(totalRaised) * gbnb.UNIT() * 1e18) / poolToken();
     }
 
     // ------------------------------------------------------------------ raise
@@ -403,6 +443,7 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
         FHE.makePubliclyDecryptable(ok);
         id = _claims.length;
         _claims.push(ClaimRequest({to: msg.sender, amount: amount, ok: ok, done: false}));
+        _claimIds[msg.sender].push(id);
         emit ClaimRequested(id, msg.sender, amount, FHE.toBytes32(ok));
     }
 
@@ -479,8 +520,8 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
             string.concat(
                 head,
                 unicode'","titleZh":"幽灵募资：密封出资","titleEn":"Ghost Raise: sealed contributions",',
-                unicode'"summaryZh":"出资金额经 Zama FHE 加密，募资结束前无人可见。结束时只公开总额；全部募集的 BNB 注入流动性池，贡献者按加密份额领取代币。",',
-                '"summaryEn":"Contribution amounts are encrypted with Zama FHE and hidden until the raise closes. Only the total is revealed; the whole raise seeds the pool and contributors claim tokens by their encrypted share."}'
+                unicode'"summaryZh":"出资金额加密，结束时只公开总额。全部 BNB 注入流动性池。",',
+                '"summaryEn":"Encrypted contributions; only the total is revealed at close. The whole raise seeds the pool."}'
             );
     }
 

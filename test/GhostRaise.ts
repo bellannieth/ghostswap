@@ -65,7 +65,11 @@ void describe('Ghost Raise', async function () {
   async function deploy(over: Partial<Config> = {}) {
     const gbnb = await viem.deployContract('GhostBNB');
     const portal = await viem.deployContract('MockFlapPortal');
-    const factory = await viem.deployContract('GhostRaiseFactory', [portal.address, dave.account.address, gbnb.address]);
+    const factory = await viem.deployContract('GhostRaiseFactory', [
+      portal.address,
+      dave.account.address,
+      gbnb.address,
+    ]);
     await portal.write.setLauncherFactoryMultiplier([factory.address, 10000, true]);
     const raise = await newRaise(portal, factory.address, config(over));
     for (const w of [alice, bob, carol, dave]) {
@@ -140,10 +144,11 @@ void describe('Ghost Raise', async function () {
     const hash = await r.write.requestClaim([ask]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
     const events = await raise.getEvents.ClaimRequested({}, { blockHash: receipt.blockHash });
-    const ev = events[0].args;
-    const proof = await decryptPublic(ev.okHandle!);
+    const { id, okHandle } = events[0].args;
+    assert.ok(id !== undefined && okHandle);
+    const proof = await decryptPublic(okHandle);
     const [ok] = decodeAbiParameters([{ type: 'bool' }], proof.abiEncodedCleartexts);
-    await r.write.finishClaim([ev.id!, proof.abiEncodedCleartexts, proof.decryptionProof]);
+    await r.write.finishClaim([id, proof.abiEncodedCleartexts, proof.decryptionProof]);
     return { alloc, ok };
   }
 
@@ -159,7 +164,11 @@ void describe('Ghost Raise', async function () {
     const carolC = await viem.getContractAt('GhostRaise', raise.address);
     const ch = await carolC.read.contributionOf([carol.account.address]);
     assert.equal(
-      await fhevm.helpers.decryptUint64({ euint64: ch, contractAddress: raise.address, userAddress: carol.account.address }),
+      await fhevm.helpers.decryptUint64({
+        euint64: ch,
+        contractAddress: raise.address,
+        userAddress: carol.account.address,
+      }),
       4n * BNB,
     );
     assert.equal(await gbnbBalance(gbnb, carol.account.address), 6n * BNB);
@@ -238,7 +247,10 @@ void describe('Ghost Raise', async function () {
     await contribute(raise, carol, 2n * BNB);
     await closeAndFinalize(raise);
     const proof = await launchProof(gbnb, raise);
-    await assert.rejects(raise.write.launch([proof.abiEncodedCleartexts, proof.decryptionProof]), /LaunchLiquidityTooLow/);
+    await assert.rejects(
+      raise.write.launch([proof.abiEncodedCleartexts, proof.decryptionProof]),
+      /LaunchLiquidityTooLow/,
+    );
     await assert.rejects(raise.write.abandon(), /WindowOpen/);
 
     await networkHelpers.time.increase(3 * 86400 + 1);
@@ -248,7 +260,10 @@ void describe('Ghost Raise', async function () {
     for (const w of [alice, bob, carol]) assert.equal(await gbnbBalance(gbnb, w.account.address), 10n * BNB);
     // The cancelled unwrap cannot be paid out afterwards.
     const g = await viem.getContractAt('GhostBNB', gbnb.address);
-    await assert.rejects(g.write.finishWithdraw([await raise.read.withdrawId(), proof.abiEncodedCleartexts, proof.decryptionProof]), /AlreadyDone/);
+    await assert.rejects(
+      g.write.finishWithdraw([await raise.read.withdrawId(), proof.abiEncodedCleartexts, proof.decryptionProof]),
+      /AlreadyDone/,
+    );
   });
 
   void it('GhostBNB wraps and unwraps BNB, paying only what the encrypted balance covers', async function () {
@@ -262,9 +277,11 @@ void describe('Ghost Raise', async function () {
       const hash = await g.write.requestWithdraw([units]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       const [ev] = await gbnb.getEvents.WithdrawRequested({}, { blockHash: receipt.blockHash });
-      const proof = await decryptPublic(ev.args.okHandle!);
+      const { id, okHandle } = ev.args;
+      assert.ok(id !== undefined && okHandle);
+      const proof = await decryptPublic(okHandle);
       const before = await publicClient.getBalance({ address: gbnb.address });
-      await gbnb.write.finishWithdraw([ev.args.id!, proof.abiEncodedCleartexts, proof.decryptionProof]);
+      await gbnb.write.finishWithdraw([id, proof.abiEncodedCleartexts, proof.decryptionProof]);
       return before - (await publicClient.getBalance({ address: gbnb.address }));
     }
     assert.equal(await unwrap(3n * BNB), 0n); // more than the balance: nothing moves
@@ -280,11 +297,21 @@ void describe('Ghost Raise', async function () {
       f.write.newLauncher([creator.account.address, encodeAbiParameters(RAISE_CONFIG, [config()])]),
       /NotHub/,
     );
-    await assert.rejects(f.write.upgradeVaultImplementation([alice.account.address]), /NotGuardian/);
+    await assert.rejects(f.read.upgradeVaultImplementation([alice.account.address]), /NotGuardian/);
     assert.equal(await f.read.factorySpecVersion(), 'lf-v1');
+    assert.equal(await f.read.raiseCount(), 1n);
+    // GhostRaise's creation code lives in the deployer, which must stay deployable on BNB Chain.
+    const code = await publicClient.getCode({ address: await f.read.deployer() });
+    assert.ok(code && (code.length - 2) / 2 <= 24576);
     assert.equal((await f.read.launcherDataSchema()).fields.length, 9);
 
-    for (const bad of [{ name: '' }, { symbol: 'BAD"SYM' }, { poolBps: 1000 }, { creatorBps: 2000 }, { duration: 30n }]) {
+    for (const bad of [
+      { name: '' },
+      { symbol: 'BAD"SYM' },
+      { poolBps: 1000 },
+      { creatorBps: 2000 },
+      { duration: 30n },
+    ]) {
       await assert.rejects(newRaise(portal, factory.address, config(bad)));
     }
     // A factory Flap has not enabled cannot create raises.

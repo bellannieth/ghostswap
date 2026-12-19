@@ -33,6 +33,8 @@ contract GhostRaiseFactory is LauncherFactoryBase {
     address public immutable guardian;
     GhostBNB public immutable gbnb;
     GhostRaiseDeployer public immutable deployer;
+    /// @notice Every raise this factory created, oldest first.
+    address[] public raises;
 
     event GhostRaiseCreated(address indexed launcher, address indexed creator, bytes32 salt);
 
@@ -58,7 +60,12 @@ contract GhostRaiseFactory is LauncherFactoryBase {
     function _newLauncher(address creator, bytes calldata data) internal override returns (address launcher) {
         RaiseConfig memory c = abi.decode(data, (RaiseConfig));
         launcher = deployer.deploy{value: msg.value}(hub, gbnb, creator, c);
+        raises.push(launcher);
         emit GhostRaiseCreated(launcher, creator, c.salt);
+    }
+
+    function raiseCount() external view returns (uint256) {
+        return raises.length;
     }
 
     function upgradeVaultImplementation(address) external view override onlyGuardian {
