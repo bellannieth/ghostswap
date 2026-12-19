@@ -1,7 +1,6 @@
 // Home: what Ghost Agent is, shown rather than told.
 // Built once and kept alive across the app's re-renders (render() re-mounts the same node),
-// so animations and scroll state never restart. Only `update()` touches it afterwards,
-// and only to reflect real wallet state in the "Get started" steps.
+// so the demo never restarts.
 //
 // The ledger in the hero is an illustration and says so on screen. Nothing here sends a
 // transaction or claims one happened.
@@ -21,7 +20,7 @@ export type HomeCtx = {
   connect: () => void;
 };
 
-const INTRO_KEY = 'ghostagent:intro:v1';
+const INTRO_KEY = 'ghostagent:intro:v2';
 const pick = <T>(a: readonly T[]) => a[(Math.random() * a.length) | 0];
 const hex = (n: number) => Array.from({ length: n }, () => '0123456789abcdef'[(Math.random() * 16) | 0]).join('');
 const addr = () => `0x${hex(4)}…${hex(4)}`;
@@ -53,9 +52,9 @@ export function createHome(ctx: HomeCtx) {
       ? `<span class="lg-val ${r.buy ? 'b' : 's'}">${fmtRow(r)}</span>`
       : `<span class="lg-seal" style="--w:${40 + ((r.amt * 7) % 45)}%"></span>`;
     const tag = r.bot
-      ? `<span class="lg-tag warn">${t('front-ran the order below')}</span>`
+      ? `<span class="lg-tag warn">${t('jumped ahead of the order below')}</span>`
       : r.you
-        ? `<span class="lg-tag">${mode === 'ghost' ? t('only your key opens this') : t('your order')}</span>`
+        ? `<span class="lg-tag">${mode === 'ghost' ? t('only you can see this') : t('your order')}</span>`
         : '';
     return `<li class="${cls}"${r.you ? ' tabindex="0"' : ''}><span class="lg-who mono">${who}</span>${body}${tag}</li>`;
   }
@@ -102,8 +101,8 @@ export function createHome(ctx: HomeCtx) {
     const cap = root.querySelector('.lg-cap')!;
     cap.textContent =
       m === 'public'
-        ? t('Everyone can read every order, so bots jump in front of the big ones.')
-        : t('Strangers see that you traded, not what. Hover or tap your row to open it with your key.');
+        ? t('Anyone can read every order. Bots jump ahead of the big ones.')
+        : t('Others see that you traded, not how much. Tap your row to see it.');
     drawLedger();
   }
 
@@ -116,96 +115,6 @@ export function createHome(ctx: HomeCtx) {
     if (on && v) scramble(v, v.textContent ?? '', 500);
   }
 
-  // ------------------------------------------------------------------ story
-
-  const steps = () => [
-    {
-      h: t('You type an order'),
-      p: t(
-        'Say you want to buy 2.5 gBNB. On a normal exchange contract, this exact line would sit in public view until it fills.',
-      ),
-    },
-    {
-      h: t('Your browser encrypts it'),
-      p: t(
-        'Before anything is sent, the amount is turned into ciphertext on your own device, using Zama’s fully homomorphic encryption. The chain only ever receives the ciphertext.',
-      ),
-    },
-    {
-      h: t('The contract adds sealed orders together'),
-      p: t(
-        'Orders wait in a batch. The contract sums them while they are still encrypted: it can do math on numbers it cannot read.',
-      ),
-    },
-    {
-      h: t('One price comes out. Only you open your fill.'),
-      p: t(
-        'Only the batch totals are decrypted, which sets one fair price for everyone. Your own fill stays sealed until you sign to see it.',
-      ),
-    },
-  ];
-
-  function stage() {
-    return `<div class="stage" data-step="0" aria-hidden="true">
-      <div class="stg-dev"><span class="stg-dev-l mono">${t('your browser')}</span>
-        <div class="stg-order"><span class="o-plain mono">${t('Buy')} 2.50 gBNB</span><span class="o-cipher mono">0x8c4f91e2…7be19a</span></div>
-      </div>
-      <div class="stg-wire"><i></i></div>
-      <div class="stg-chain"><span class="stg-dev-l mono">${t('BNB Chain')}</span>
-        <div class="stg-batch">
-          <span class="chip c1"></span><span class="chip c2"></span><span class="chip c3 me"></span><span class="chip c4"></span>
-          <span class="stg-sum mono">Σ ▚▞▙▟▛▜</span>
-        </div>
-        <div class="stg-out">
-          <div><small>${t('Clearing price, public')}</small><b class="mono">612.40</b></div>
-          <div class="mine"><small>${t('Your fill, only you')}</small><b class="mono">2.50 gBNB</b></div>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  function storyHtml() {
-    return `<section class="story" id="how" aria-labelledby="how-h">
-      <div class="story-head" data-rv>
-        <h2 id="how-h">${t('How one order stays private')}</h2>
-        <p>${t('Scroll, or pick a step. The picture on the right follows along.')}</p>
-      </div>
-      <div class="story-grid">
-        <ol class="story-steps">${steps()
-          .map(
-            (s, i) =>
-              `<li class="st ${i === 0 ? 'on' : ''}" data-st="${i}"><button class="st-btn" data-goto="${i}"><span class="st-n mono">${i + 1}</span><span><b>${s.h}</b><span class="st-p">${s.p}</span></span></button></li>`,
-          )
-          .join('')}</ol>
-        <div class="story-pin">${stage()}
-          <div class="stg-dots" role="tablist" aria-label="${t('Steps')}">${steps()
-            .map(
-              (s, i) =>
-                `<button role="tab" aria-selected="${i === 0}" data-goto="${i}" aria-label="${s.h}" class="${i === 0 ? 'on' : ''}"></button>`,
-            )
-            .join('')}</div>
-        </div>
-      </div>
-    </section>`;
-  }
-
-  let curStep = 0;
-  function setStep(i: number) {
-    if (!root || i === curStep) return;
-    curStep = i;
-    const st = root.querySelector<HTMLElement>('.stage')!;
-    st.dataset.step = String(i);
-    root.querySelectorAll('.st').forEach((el, k) => el.classList.toggle('on', k === i));
-    root.querySelectorAll<HTMLElement>('.stg-dots button').forEach((b, k) => {
-      b.classList.toggle('on', k === i);
-      b.setAttribute('aria-selected', String(k === i));
-    });
-    if (i === 1) {
-      const c = root.querySelector<HTMLElement>('.o-cipher');
-      if (c) scramble(c, '0x8c4f91e2…7be19a', 700);
-    }
-  }
-
   // ------------------------------------------------------------------ modules
 
   const MOD_ART: Record<string, string> = {
@@ -215,78 +124,42 @@ export function createHome(ctx: HomeCtx) {
     pay: `<svg viewBox="0 0 160 90" class="art art-pay"><circle class="coin" cx="24" cy="46" r="10"/><path class="shield" d="M80 18l22 8v18c0 14-10 24-22 28-12-4-22-14-22-28V26z"/><circle class="coin2" cx="136" cy="46" r="10"/><path class="ln" d="M36 46h20M104 46h20"/></svg>`,
   };
 
+  const SHORT: Record<string, string> = {
+    swap: t('Swap tokens. Nobody sees how much.'),
+    launch: t('Launch a token with hidden bids. Everyone pays one price.'),
+    pay: t('Pay anyone. Amounts and who paid whom stay hidden.'),
+    route: t('Hide your IP address while you use the app.'),
+    raise: t('Raise funds. Contributions stay hidden until the end.'),
+  };
+
   function modulesHtml() {
     const live = TRACKS.filter((x) => x.live);
     return `<section class="mods" aria-labelledby="mods-h">
-      <h2 id="mods-h" data-rv>${t('Pick what you want to keep private')}</h2>
+      <h2 id="mods-h">${t('What you can do')}</h2>
       <div class="mod-grid">${live
         .map(
-          (m) => `<a class="mod" href="#${m.id}" data-rv>
+          (m) => `<a class="mod" href="#${m.id}">
             ${MOD_ART[m.id] ?? ''}
             <b>${m.module}</b>
-            <span>${t(m.pitch)}</span>
-            <span class="mod-net ${m.mainnet ? 'main' : ''}">${m.id === 'route' ? t('Hides your IP address, on every module') : m.mainnet ? t('Real tokens on BNB Chain') : t('Free test tokens on BSC Testnet')}</span>
-            <span class="mod-go">${t('Open {m}', { m: m.module })}</span>
+            <span>${SHORT[m.id] ?? t(m.pitch)}</span>
+            <span class="mod-net ${m.mainnet ? 'main' : ''}">${m.id === 'route' ? t('Works with every module') : m.mainnet ? t('Real tokens') : t('Free test tokens')}</span>
           </a>`,
         )
         .join('')}</div>
     </section>`;
   }
 
-  // ------------------------------------------------------------------ get started
-
-  function startHtml() {
-    return `<section class="start" aria-labelledby="start-h" data-rv>
-      <h2 id="start-h">${t('Try it in three steps')}</h2>
-      <p>${t('Ghost Swap runs on BSC Testnet, so everything here is free. These steps tick off from your real wallet state.')}</p>
-      <div class="start-bar"><i></i></div>
-      <ol class="start-steps"></ol>
-    </section>`;
-  }
-
-  function startSteps() {
-    const acct = ctx.account();
-    const gasOk = ctx.isLocal || ctx.gas() >= 2_000_000_000_000_000n;
-    const ordered = ctx.orders() > 0;
-    const steps = [
-      {
-        done: !!acct,
-        h: t('Connect a wallet'),
-        p: acct ? t('Connected.') : t('MetaMask, Binance Wallet, OKX and others work. Nothing is sent by connecting.'),
-        a: acct ? '' : `<button class="btn sm" data-hact="connect">${t('Connect wallet')}</button>`,
-      },
-      {
-        done: !!acct && gasOk,
-        h: t('Get free test gas'),
-        p: t('Testnet BNB pays the network fee. The Telegram bot has no requirements.'),
-        a: `<a class="btn ghost sm" href="${ctx.bot}" target="_blank" rel="noopener">@faucet_trade_bot ↗</a><a class="btn ghost sm" href="${ctx.faucet}" target="_blank" rel="noopener">${t('BNB Chain faucet')} ↗</a>`,
-      },
-      {
-        done: ordered,
-        h: t('Place a sealed order'),
-        p: ordered
-          ? t('You have sealed orders. Open Ghost Swap to follow them.')
-          : t('Claim test tokens there in one click, then trade. Everyone else sees a gold bar.'),
-        a: `<a class="btn sm" href="#swap">${t('Open Ghost Swap')}</a>`,
-      },
+  /** Three real steps, in order. */
+  function howHtml() {
+    const st = [
+      [t('Type an amount'), t('Like any swap.')],
+      [t('Your browser hides it'), t('It is encrypted before it leaves your device.')],
+      [t('Only you can see the result'), t('The chain does the math without reading it.')],
     ];
-    return steps;
-  }
-
-  function update() {
-    if (!root) return;
-    const steps = startSteps();
-    const ol = root.querySelector('.start-steps')!;
-    const firstOpen = steps.findIndex((s) => !s.done);
-    ol.innerHTML = steps
-      .map(
-        (s, i) =>
-          `<li class="${s.done ? 'done' : i === firstOpen ? 'now' : ''}"><span class="ss-mark" aria-hidden="true">${s.done ? '✓' : i + 1}</span><div><b>${s.h}</b><span>${s.p}</span>${s.done && i < 2 ? '' : `<div class="ss-act">${s.a}</div>`}</div><span class="sr">${s.done ? t('Done') : t('Not done yet')}</span></li>`,
-      )
-      .join('');
-    const n = steps.filter((s) => s.done).length;
-    root.querySelector<HTMLElement>('.start-bar i')!.style.width = `${(n / steps.length) * 100}%`;
-    ol.querySelectorAll<HTMLElement>('[data-hact="connect"]').forEach((b) => b.addEventListener('click', ctx.connect));
+    return `<section class="how" id="how" aria-labelledby="how-h">
+      <h2 id="how-h">${t('How it works')}</h2>
+      <ol>${st.map(([h, p]) => `<li><b>${h}</b><span>${p}</span></li>`).join('')}</ol>
+    </section>`;
   }
 
   // ------------------------------------------------------------------ FAQ
@@ -294,38 +167,17 @@ export function createHome(ctx: HomeCtx) {
   function faqHtml() {
     const qs: [string, string][] = [
       [
-        t('What is Ghost Agent?'),
-        t(
-          'A set of apps on BNB Chain that keep your numbers private: how much you trade, bid or pay. Each one is a real smart contract flow, not a demo.',
-        ),
-      ],
-      [
-        t('What can other people still see?'),
-        t(
-          'Your wallet address and that you did something (placed an order, sent a payment). Not the amount, not the direction, not the price you asked for.',
-        ),
-      ],
-      [
-        t('Who can decrypt my numbers?'),
-        t(
-          'Only you, by signing a request with your wallet. Batch totals are decrypted publicly by Zama’s network so anyone can check the settlement.',
-        ),
+        t('What can other people see?'),
+        t('Your wallet address and that you made a transaction. Not the amount, not the price, not who you paid.'),
       ],
       [
         t('Do I need real money?'),
-        t(
-          'No for Ghost Swap and Ghost Launch: they use free test tokens on BSC Testnet. Ghost Pay is different: it moves real tokens on BNB Chain through AnomaPay.',
-        ),
+        t('No for Swap and Launch: they use free test tokens. Pay moves real tokens, so start small.'),
       ],
-      [
-        t('Is it audited?'),
-        t(
-          'No. It is new software. Start with test tokens, and with small amounts on Ghost Pay. The docs list what is private and where the limits are.',
-        ),
-      ],
+      [t('Is it audited?'), t('Not yet. It is new software. The docs list what is hidden and the limits.')],
     ];
-    return `<section class="faq" aria-labelledby="faq-h"><h2 id="faq-h" data-rv>${t('Questions people ask first')}</h2>
-      ${qs.map(([q, a]) => `<details data-rv><summary>${q}</summary><p>${a}</p></details>`).join('')}
+    return `<section class="faq" aria-labelledby="faq-h"><h2 id="faq-h">${t('Questions')}</h2>
+      ${qs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
       <p class="faq-more"><a href="#docs">${t('Read the docs')}</a></p>
     </section>`;
   }
@@ -337,34 +189,26 @@ export function createHome(ctx: HomeCtx) {
     rows = Array.from({ length: 4 }, newRow);
     rows.splice(2, 0, you);
     mode = 'public';
-    curStep = 0;
     const el = document.createElement('div');
     el.className = 'home';
     el.innerHTML = `
       <section class="hero2">
         <div class="h2-copy">
-          <h1>${t('Trade, launch and pay on BNB Chain without showing your hand.')}</h1>
-          <p>${t('On a normal blockchain anyone can read your trade size, your bid and who you paid. Ghost Agent encrypts those numbers in your browser first. The chain can still do the math, but nobody can read them.')}</p>
-          <div class="h2-cta"><a class="btn" href="#start">${t('Get started')}</a><button class="btn ghost" data-hact="how">${t('See how it works')}</button></div>
+          <h1>${t('Hidden transactions on BNB Chain.')}</h1>
+          <p>${t('Swap, launch and pay without anyone seeing how much.')}</p>
+          <div class="h2-cta"><a class="btn" href="#swap">${t('Start trading')}</a><a class="btn ghost" href="#start">${t('Set up a wallet')}</a></div>
         </div>
         <figure class="h2-demo">
           <div class="mode-seg" role="group" aria-label="${t('Compare')}">
-            <button data-mode="public" class="on" aria-pressed="true">${t('Public chain')}</button>
-            <button data-mode="ghost" aria-pressed="false">${t('With Ghost Agent')}</button>
+            <button data-mode="public" class="on" aria-pressed="true">${t('Normal chain')}</button>
+            <button data-mode="ghost" aria-pressed="false">${t('Ghost Agent')}</button>
           </div>
-          <div class="ledger public"><div class="lg-head mono"><span>${t('Order feed')}</span><span class="lg-live"><i></i>${t('illustration')}</span></div><ul class="lg-rows"></ul></div>
+          <div class="ledger public"><div class="lg-head"><span>${t('Live orders')}</span><span class="lg-live"><i></i>${t('example')}</span></div><ul class="lg-rows"></ul></div>
           <figcaption class="lg-cap"></figcaption>
-          <div class="sides">
-            <button class="side-x on" data-side="public" data-mode="public"><b>${t('Public chain')}</b>
-              <span>${t('Bots read your order and trade ahead of it.')}</span><span>${t('Anyone can copy your strategy.')}</span><span>${t('Every payment you make is public forever.')}</span></button>
-            <button class="side-x" data-side="ghost" data-mode="ghost"><b>${t('With Ghost Agent')}</b>
-              <span>${t('Amounts are encrypted before they leave your browser.')}</span><span>${t('Contracts compute on the encrypted numbers.')}</span><span>${t('Only your wallet can open your results.')}</span></button>
-          </div>
         </figure>
       </section>
-      ${storyHtml()}
+      ${howHtml()}
       ${modulesHtml()}
-      ${startHtml()}
       ${faqHtml()}`;
     root = el;
 
@@ -379,20 +223,7 @@ export function createHome(ctx: HomeCtx) {
     lg.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('.lg-row.you')) setLens(!lg.classList.contains('lens'));
     });
-    el.querySelector('[data-hact="how"]')!.addEventListener('click', () =>
-      el.querySelector('#how')!.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' }),
-    );
-    el.querySelectorAll<HTMLElement>('[data-goto]').forEach((b) =>
-      b.addEventListener('click', () => {
-        const i = Number(b.dataset.goto);
-        setStep(i);
-        const target = el.querySelector(`.st[data-st="${i}"]`);
-        target?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
-      }),
-    );
-
     setMode('public');
-    update();
     return el;
   }
 
@@ -403,17 +234,11 @@ export function createHome(ctx: HomeCtx) {
     if (!root || !('IntersectionObserver' in window)) return;
     const hero = new IntersectionObserver(([e]) => (heroVisible = e.isIntersecting));
     hero.observe(root.querySelector('.h2-demo')!);
-    // The step whose middle crosses the centre band of the screen drives the stage.
-    const st = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          if (e.isIntersecting) setStep(Number((e.target as HTMLElement).dataset.st));
-        }),
-      { rootMargin: '-45% 0px -45% 0px' },
-    );
-    root.querySelectorAll('.st').forEach((s) => st.observe(s));
-    observers.push(hero, st);
+    observers.push(hero);
   }
+
+  /** Nothing on Home depends on wallet state any more; kept so callers stay simple. */
+  function update() {}
 
   return {
     /** The live home node. Mount it wherever render() leaves the slot. */
@@ -438,7 +263,7 @@ export function createHome(ctx: HomeCtx) {
   };
 }
 
-/** First-visit intro: a public trade line turns into ciphertext and the ghost appears. Skippable; never shown under reduced motion. */
+/** First-visit intro: a public trade turns into a hidden one. Skippable; never shown under reduced motion. */
 export function intro() {
   try {
     if (localStorage.getItem(INTRO_KEY) || reduced()) return;
@@ -453,10 +278,10 @@ export function intro() {
   el.setAttribute('aria-label', 'Ghost Agent');
   el.innerHTML = `<div class="in-stage">
       <p class="in-line mono">${line}</p>
-      <p class="in-sub">${t('This is what a normal blockchain shows everyone.')}</p>
-      <div class="in-brand"><img src="./logo.svg" alt="" width="72" height="72"/><b>GHOST AGENT</b><span>${t('Your numbers, sealed.')}</span><a class="btn in-go" href="#start">${t('Get started')}</a></div>
+      <p class="in-sub"><span class="a">${t('Everyone can see this.')}</span><span class="b">${t('Now nobody can.')}</span></p>
+      <div class="in-brand"><img src="./logo.svg" alt="" width="64" height="64"/><b>Ghost Agent</b><span>${t('Hidden transactions on BNB Chain.')}</span><a class="btn in-go" href="#swap">${t('Start trading')}</a></div>
     </div>
-    <button class="in-skip">${t('Skip intro')}</button>`;
+    <button class="in-skip">${t('Skip')}</button>`;
   document.body.append(el);
   let done = false;
   const timers: number[] = [];
@@ -478,9 +303,9 @@ export function intro() {
     window.setTimeout(() => {
       el.classList.add('p2');
       const seal = Array.from(line, (c) => (c === ' ' ? ' ' : '▚▞▙▟▛▜'[(Math.random() * 6) | 0])).join('');
-      scramble(ln, seal, 900);
-    }, 1300),
-    window.setTimeout(() => el.classList.add('p3'), 2600),
-    window.setTimeout(close, 6500),
+      scramble(ln, seal, 800);
+    }, 1400),
+    window.setTimeout(() => el.classList.add('p3'), 2900),
+    window.setTimeout(close, 7000),
   );
 }

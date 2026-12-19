@@ -52,8 +52,8 @@ const TBNB_BOT = 'https://t.me/faucet_trade_bot';
 /** The two ways to get test BNB for gas. */
 function gasOptions(): string {
   return `<div class="gas-options">
-    <a class="btn ghost" href="${TBNB_FAUCET}" target="_blank" rel="noopener"><span>${t('<b>Option 1</b> · BNB Chain faucet ↗')}<small>${t('Official. Needs a small BNB balance on mainnet.')}</small></span></a>
-    <a class="btn ghost" href="${TBNB_BOT}" target="_blank" rel="noopener"><span>${t('<b>Option 2</b> · @faucet_trade_bot on Telegram ↗')}<small>${t('No requirements. Third-party: only ever give it your address.')}</small></span></a>
+    <a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Telegram bot')} ↗</a>
+    <a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('BNB faucet')} ↗</a>
   </div>`;
 }
 
@@ -1037,73 +1037,6 @@ const Route = createRouteModule({ render: () => render(), toast, esc });
 
 // ================================================================ rendering
 
-/**
- * Swap's step strip: where you are, from real state, and the one thing to do next.
- * Clicking a step scrolls to the card that handles it and pulses it.
- */
-function swapGuide() {
-  const gasOk = IS_LOCAL || S.gas >= 2_000_000_000_000_000n;
-  const hasTokens = !isZero(S.bal0) || !isZero(S.bal1);
-  const claimable = S.myOrders.some((o) => batchStatus(o).key === 'Ready to claim');
-  const steps = [
-    { done: !!S.account, label: t('Connect'), to: '#c-wallet' },
-    { done: !!S.account && gasOk, label: t('Test gas'), to: '#c-wallet' },
-    { done: !!S.account && hasTokens, label: t('Test tokens'), to: '#c-wallet' },
-    { done: !!S.account && S.operatorOk, label: t('Enable trading'), to: '#c-trade' },
-    { done: S.myOrders.length > 0, label: t('Sealed order'), to: '#c-trade' },
-    { done: false, label: t('Claim'), to: S.account ? '#c-mine' : '#c-trade' },
-  ];
-  const now = steps.findIndex((x) => !x.done);
-  const dis = S.busy ? 'disabled' : '';
-  const coach = [
-    [
-      t('Connect a wallet to start. It switches to BSC Testnet for you.'),
-      `<button class="btn sm" data-act="connect">${t('Connect wallet')}</button>`,
-    ],
-    [
-      t('You need a little tBNB to pay gas. The Telegram bot has no requirements.'),
-      `<a class="btn sm" href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot ↗</a><button class="btn ghost sm" data-act="copyaddr">${t('Copy my address')}</button>`,
-    ],
-    [
-      t('Claim free test tokens: 10 gBNB and 6,000 gUSD.'),
-      `<button class="btn sm" data-act="faucet" ${dis}>${t('Get 10 gBNB + 6,000 gUSD')}</button>`,
-    ],
-    [
-      t('Let the pool move your encrypted tokens. One approval for each token.'),
-      `<button class="btn sm" data-act="enable" ${dis}>${t('Enable trading')}</button>`,
-    ],
-    [
-      t('Place a sealed order. On the public ledger it shows up as a gold bar.'),
-      `<button class="btn sm" data-act="cta">${t('Place a sealed order')}</button>`,
-    ],
-    claimable
-      ? [
-          t('Your batch is settled. Claim your fill.'),
-          `<button class="btn sm" data-guide="#c-mine">${t('Go to your orders')}</button>`,
-        ]
-      : [
-          t('Your order is sealed. When the batch has enough orders and its timer ends, anyone can close it.'),
-          `<button class="btn ghost sm" data-guide="#c-batch">${t('Watch the batch')}</button>`,
-        ],
-  ][now];
-  return `<nav class="guide" aria-label="${t('Steps')}">
-    <ol>${steps
-      .map(
-        (x, i) =>
-          `<li class="${x.done ? 'done' : i === now ? 'now' : ''}"><button data-guide="${x.to}" ${i === now ? 'aria-current="step"' : ''}><span class="g-m" aria-hidden="true">${x.done ? '✓' : i + 1}</span>${x.label}</button></li>`,
-      )
-      .join('')}</ol>
-    <div class="coach"><span class="coach-dot" aria-hidden="true"></span><p>${coach[0]}</p><div class="coach-act">${coach[1]}</div></div>
-  </nav>`;
-}
-
-function estimate(): string {
-  const amt = parsedAmount();
-  if (!amt || !S.reserve0) return '—';
-  const out = S.sellToken === 0 ? (amt * S.reserve1) / S.reserve0 : (amt * S.reserve0) / S.reserve1;
-  return `≈ ${fmt(out)} ${sym(S.sellToken === 0 ? 1 : 0)}`;
-}
-
 function batchCountdown(): { secsLeft: number; ready: boolean } {
   const b = S.batch;
   if (!b || !S.dep) return { secsLeft: 0, ready: false };
@@ -1140,13 +1073,6 @@ function batchStatus(o: Order): { key: StatusKey; label: string; cls: string } {
 const icon = (d: string, size = 20) =>
   `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON_GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>';
-const ICON_MENU =
-  '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>';
-const ICON_DOC =
-  '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>';
-const ICON_HOME = '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>';
-const ICON_START = '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>';
-const ICON_LINK = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 
 function render() {
   const focusId = document.activeElement?.id;
@@ -1161,11 +1087,11 @@ function render() {
         ? docsView()
         : S.error
           ? `<div class="card" style="margin-top:24px"><h2>${t('Not available')}</h2><p>${esc(S.error)}</p></div>`
-          : `${moduleHero(track)}${track.id === 'swap' && track.live ? swapGuide() : ''}${track.live ? liveModule(track) : buildingModule(track)}`;
-  app.innerHTML = `<div class="app-shell ${S.nav ? 'nav-open' : ''}">
-    ${sidebar()}
-    <div class="scrim" data-act="navclose"></div>
-    <div class="page">${header()}<div class="page-body">${body}${footer()}</div></div>
+          : track.id === 'swap' && track.live
+            ? swapView()
+            : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
+  app.innerHTML = `<div class="app-shell">
+    <div class="page">${header()}<div class="page-body ${S.home ? 'is-home' : ''}">${body}${footer()}</div></div>
   </div>`;
   bind();
   const slot = document.getElementById('home-slot');
@@ -1182,32 +1108,7 @@ function render() {
   }
 }
 
-/** Left menu: logo, then the modules grouped by status, then links. */
-function sidebar() {
-  const item = (tr: Track) =>
-    `<a class="nav-item ${inModule() && tr.id === S.track ? 'on' : ''}" href="#${tr.id}" ${inModule() && tr.id === S.track ? 'aria-current="page"' : ''}>
-      ${icon(tr.icon)}<span class="nav-text"><span class="nav-name">${esc(tr.module)}</span><span class="nav-sub">${t('Built with {p}', { p: esc(tr.partner) })}</span></span>
-    </a>`;
-  const group = (label: string, items: string) =>
-    items ? `<div class="nav-group"><span>${label}</span></div>${items}` : '';
-  const live = TRACKS.filter((x) => x.live)
-    .map(item)
-    .join('');
-  const building = TRACKS.filter((x) => !x.live)
-    .map(item)
-    .join('');
-  const links = `<a class="nav-item ${S.docs ? 'on' : ''}" href="#docs" ${S.docs ? 'aria-current="page"' : ''}>${icon(ICON_DOC)}<span class="nav-text"><span class="nav-name">${t('Docs')}</span><span class="nav-sub">${t('Whitepaper')}</span></span></a>${
-    EXPLORER && S.dep && !onPay()
-      ? `<a class="nav-item" href="${EXPLORER}/address/${S.dep.pool}#code" target="_blank" rel="noopener">${icon(ICON_LINK)}<span class="nav-text"><span class="nav-name">${t('Pool on BscScan')}</span></span></a>`
-      : ''
-  }`;
-  const home = `<a class="nav-item ${S.home ? 'on' : ''}" href="#home" ${S.home ? 'aria-current="page"' : ''}>${icon(ICON_HOME)}<span class="nav-text"><span class="nav-name">${t('Home')}</span><span class="nav-sub">${t('What Ghost Agent does')}</span></span></a>`;
-  return `<aside class="side" aria-label="${t('Modules')}">
-    <a class="side-logo" href="#home"><img src="./logo.svg" alt="" width="30" height="30" />GHOST AGENT</a>
-    <nav>${home}<a class="nav-item ${S.start ? 'on' : ''}" href="#start" ${S.start ? 'aria-current="page"' : ''}>${icon(ICON_START)}<span class="nav-text"><span class="nav-name">${t('Get started')}</span><span class="nav-sub">${t('Set up in a minute')}</span></span></a>${group(t('Live'), live)}${group(t('Building'), building)}${group(t('Links'), links)}</nav>
-  </aside>`;
-}
-
+/** Top bar: logo, one link per live module, then network, language and wallet. */
 function header() {
   const acct = S.account
     ? `<span class="acct-wrap"><button class="pill mono acct" data-act="account" aria-haspopup="menu" aria-expanded="${S.menu}" title="${S.account}">${short(S.account)} <span aria-hidden="true">▾</span></button>${
@@ -1219,12 +1120,17 @@ function header() {
           : ''
       }</span>`
     : `<button class="btn" data-act="connect">${t('Connect wallet')}</button>`;
+  const link = (href: string, label: string, on: boolean) =>
+    `<a href="${href}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
+  const mods = TRACKS.filter((x) => x.live)
+    .map((tr) => link(`#${tr.id}`, esc(tr.module.replace(/^Ghost /, '')), inModule() && tr.id === S.track))
+    .join('');
   return `<header class="top">
-    <button class="icon-btn menu-btn" data-act="nav" aria-label="${t('Menu')}">${icon(ICON_MENU)}</button>
-    <a class="logo top-logo" href="#home"><img src="./logo.svg" alt="" width="28" height="28" /><span class="logo-text">GHOST AGENT</span></a>
+    <a class="logo" href="#home" aria-label="Ghost Agent"><img src="./logo.svg" alt="" width="30" height="30" /><span class="logo-text">Ghost Agent</span></a>
+    <nav class="topnav" aria-label="${t('Modules')}">${mods}${link('#docs', t('Docs'), S.docs)}</nav>
     <span class="spacer"></span>
     ${Route.pill()}
-    <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span>${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span>
+    <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span><span class="net-name">${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span></span>
     <span class="lang-wrap"><button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" aria-haspopup="menu" aria-expanded="${S.langMenu}">${icon(ICON_GLOBE)}<span class="lang-name">${LANGS.find((l) => l.id === lang)!.name}</span></button>${
       S.langMenu
         ? `<span class="lang-menu" role="menu">${LANGS.map(
@@ -1237,29 +1143,25 @@ function header() {
   </header>`;
 }
 
-/** Centered title block and gold call to action. */
 /** Docs page: the whitepaper, rendered in the app. */
 function docsView() {
   return `<section class="module-hero">
-    <div class="mh-meta mono">${t('Docs')}</div>
-    <h1>${t('Whitepaper')}</h1>
-    <p>${t('How each module works, what stays private, and where the limits are.')}</p>
+    <h1>${t('Docs')}</h1>
+    <p>${t('How each module works, what stays hidden, and the limits.')}</p>
   </section>
   <article class="card doc">${docsHtml()}</article>`;
 }
 
+/** Short title for a module page: name, one line, and where it runs. */
 function moduleHero(tr: Track) {
   const cta =
-    !tr.live || tr.id === 'pay' || tr.id === 'route'
+    !tr.live || !S.account || (tr.id !== 'launch' && tr.id !== 'raise')
       ? ''
-      : S.account
-        ? `<button class="btn cta" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : tr.id === 'raise' ? t('Create a raise') : t('Place a sealed order')} →</button>`
-        : `<button class="btn cta" data-act="connect">${t('Connect wallet')} →</button>`;
+      : `<button class="btn ghost sm" data-act="cta">${tr.id === 'launch' ? t('Create a launch') : t('Create a raise')}</button>`;
   return `<section class="module-hero">
-    <div class="mh-meta mono">${t('Built with {p}', { p: esc(tr.partner) })} · <span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.id === 'route' ? t('Live in your browser') : tr.mainnet ? t('Live on BNB Chain') : t('Live on BSC Testnet')}</span></div>
     <h1>${esc(tr.module)}</h1>
     <p>${t(tr.pitch)}</p>
-    ${cta}
+    <div class="mh-meta"><span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.id === 'route' ? t('Runs in your browser') : tr.mainnet ? t('BNB Chain') : t('BSC Testnet, free tokens')}</span>${cta}</div>
   </section>`;
 }
 
@@ -1267,207 +1169,191 @@ function liveModule(tr: Track) {
   if (tr.id === 'launch') return Launch.appView();
   if (tr.id === 'raise') return Raise.appView();
   if (tr.id === 'pay') return Pay.appView();
-  if (tr.id === 'route') return Route.appView();
-  return `<div class="grid">
-      <div class="stack">${tradeCard()}${walletCard()}</div>
-      <div class="stack">${batchCard()}${ledgerCard()}${myCard()}</div>
-    </div>`;
+  return Route.appView();
 }
 
 /** A module that isn't built yet: how it will work, plainly marked as not live. */
 function buildingModule(tr: Track) {
   return `<section class="card"><h2>${t('How it will work')}</h2><ol class="steps">${tr.plan.map((x) => `<li><span>${t(x)}</span></li>`).join('')}</ol></section>
-    <p class="notice">${t('Not live yet. When this module ships, it will run here as a real flow, not a simulation.')} <a href="#swap">${t('Try Ghost Swap, which is live')} →</a></p>`;
+    <p class="notice">${t('Not live yet. When this module ships, it will run here as a real flow, not a simulation.')} <a href="#swap">${t('Try Ghost Swap, which is live')}</a></p>`;
+}
+
+// ---------------------------------------------------------------- Ghost Swap
+
+/** One column, like a wallet: the swap card, your orders, then what the public sees. */
+function swapView() {
+  return `<div class="sw-col">${tradeCard()}${myCard()}${ledgerCard()}</div>`;
+}
+
+type Next = { act: string; label: string; disabled?: boolean };
+
+/** The single thing to do next, from real wallet and chain state. Shown as the card's one button. */
+function nextStep(): Next {
+  const isGhost = S.tab === 'ghost';
+  if (!S.account) return { act: 'connect', label: t('Connect wallet') };
+  if (S.loaded && !IS_LOCAL && S.gas === 0n) return { act: '', label: t('Add test BNB to continue'), disabled: true };
+  if (S.loaded && isZero(S.bal0) && isZero(S.bal1)) return { act: 'faucet', label: t('Get free test tokens') };
+  if (!S.operatorOk) return { act: 'enable', label: t('Enable trading') };
+  const amt = parsedAmount();
+  if (!amt) return { act: '', label: t('Enter an amount'), disabled: true };
+  const bal = S.revealed.get(S.sellToken === 0 ? S.bal0 : S.bal1);
+  if (typeof bal === 'bigint' && amt > bal)
+    return { act: '', label: t('Not enough {s}', { s: sym(S.sellToken) }), disabled: true };
+  if (isGhost) {
+    let trig = 0n;
+    try {
+      trig = parseUnits(S.trigger.trim() || '0', DEC);
+    } catch {
+      /* not a number yet */
+    }
+    if (trig <= 0n) return { act: '', label: t('Enter a price'), disabled: true };
+    return { act: 'ghost', label: t('Place hidden limit order') };
+  }
+  return { act: 'order', label: t('Swap privately') };
+}
+
+function actionButton() {
+  const n = nextStep();
+  const spin = S.busy && S.busy === n.act ? '<span class="spin"></span>' : '';
+  return `<button class="btn big" id="sw-go" ${n.act ? `data-act="${n.act}"` : ''} ${n.disabled || S.busy ? 'disabled' : ''}>${spin}${n.label}</button>`;
+}
+
+/** Fill in the button and estimate as the amount changes, without re-rendering the input. */
+function syncTrade() {
+  const go = document.getElementById('sw-go');
+  if (go) go.outerHTML = actionButton();
+  const fresh = document.getElementById('sw-go');
+  fresh?.addEventListener('click', () => {
+    const a = fresh.dataset.act;
+    if (a === 'connect') connect();
+    else if (a === 'faucet') faucet();
+    else if (a === 'enable') enable();
+    else if (a === 'order') placeOrder();
+    else if (a === 'ghost') placeGhost();
+  });
+  const est = document.getElementById('sw-est');
+  if (est) est.textContent = estimateNum();
+}
+
+function estimateNum(): string {
+  const amt = parsedAmount();
+  if (!amt || !S.reserve0) return '0';
+  const out = S.sellToken === 0 ? (amt * S.reserve1) / S.reserve0 : (amt * S.reserve0) / S.reserve1;
+  return `≈ ${fmt(out)}`;
 }
 
 function tradeCard() {
   const connected = !!S.account;
   const from = S.sellToken;
   const to = from === 0 ? 1 : 0;
-  const tokenChip = (t: 0 | 1) => `<span class="token ${t === 1 ? 'usd' : ''}"><i></i>${sym(t)}</span>`;
   const isGhost = S.tab === 'ghost';
-
-  let action: string;
-  const noGas = connected && !IS_LOCAL && S.loaded && S.gas === 0n;
-  const noTokens = connected && S.loaded && isZero(S.bal0) && isZero(S.bal1);
-  if (!connected) action = `<button class="btn big" data-act="connect">${t('Connect wallet')}</button>`;
-  else if (noGas)
-    action = `<div class="step-title">${t('Step 1: get free tBNB for gas')}</div>
-      <p class="hint" style="margin-top:4px">${t('Every action costs a tiny amount of test BNB (no real value). Copy your address, paste it into either faucet, then come back. This page updates by itself.')}</p>
-      <button class="btn ghost sm" data-act="copyaddr" style="margin-top:10px;max-width:100%"><span class="mono" style="overflow:hidden;text-overflow:ellipsis">${S.account!}</span> ${t('Copy')}</button>
-      ${gasOptions()}`;
-  else if (noTokens)
-    action = `<button class="btn big" data-act="faucet" ${S.busy ? 'disabled' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Step 2: get free 10 gBNB + 6,000 gUSD')}</button>
-      <p class="hint">${t('Test tokens from this site’s faucet. You can claim again every hour.')}</p>`;
-  else if (!S.operatorOk)
-    action = `<button class="btn big" data-act="enable" ${S.busy ? 'disabled' : ''}>${S.busy === 'enable' ? '<span class="spin"></span>' : ''}${t('Step 3: enable trading')}</button>
-      <p class="hint">${t('One-time: lets the pool take the amount you encrypt.')}</p>`;
-  else if (isGhost)
-    action = `<button class="btn big" data-act="ghost" ${S.busy ? 'disabled' : ''}>${S.busy === 'ghost' ? '<span class="spin"></span>' : ''}${t('Encrypt &amp; place ghost order')}</button>`;
-  else
-    action = `<button class="btn big" data-act="order" ${S.busy ? 'disabled' : ''}>${S.busy === 'order' ? '<span class="spin"></span>' : ''}${t('Encrypt &amp; place order')}</button>`;
-
-  const ghostFields = isGhost
-    ? `<div class="field" style="margin-top:8px">
-        <label for="trigger"><span>${t('Trigger price (gUSD per gBNB)')}</span><span>${t('spot {p}', { p: price(S.spot) })}</span></label>
-        <div class="row"><input id="trigger" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(S.trigger)}" /></div>
-        <div class="seg" style="margin-top:8px">
-          <button data-above="0" aria-pressed="${!S.above}">${t('Fire when price ≤ trigger')}</button>
-          <button data-above="1" aria-pressed="${S.above}">${t('Fire when price ≥ trigger')}</button>
-        </div>
-      </div>
-      <div class="field" style="margin-top:8px">
-        <label><span>${t('Expires after')}</span></label>
-        <div class="seg">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d > 1 ? t('{d} days', { d }) : t('1 day')}</button>`).join('')}</div>
-      </div>
-      <p class="hint">${t('Ghost order slots: {used}/{max}.', { used: S.liveGhosts, max: S.maxGhosts })}</p>`
+  const tokenChip = (k: 0 | 1) => `<span class="token ${k === 1 ? 'usd' : ''}"><i></i>${sym(k)}</span>`;
+  const balOf = (k: 0 | 1) => (k === 0 ? S.bal0 : S.bal1);
+  const bal = S.revealed.get(balOf(from));
+  const balRow = connected
+    ? `<div class="sw-sub"><span>${t('Balance')} ${sealed(balOf(from), 54)}</span>${
+        typeof bal === 'bigint'
+          ? bal > 0n
+            ? `<button class="sw-max" data-max="1">${t('Max')}</button>`
+            : ''
+          : `<button class="sw-max" data-act="reveal" ${S.busy ? 'disabled' : ''}>${t('Show')}</button>`
+      }</div>`
     : '';
 
-  return `<section class="card" id="c-trade" aria-label="${t('Trade')}">
-    <div class="tabs" role="tablist">
-      <button role="tab" data-tab="swap" aria-selected="${!isGhost}">${t('Sealed swap')}</button>
-      <button role="tab" data-tab="ghost" aria-selected="${isGhost}">${t('Ghost order')}</button>
-    </div>
-    <div class="field">
-      <label for="amount"><span>${isGhost ? t('If triggered, sell') : t('You sell')}</span><span>${connected ? t('balance {b}', { b: sealed(from === 0 ? S.bal0 : S.bal1, 56) }) : ''}</span></label>
-      <div class="row"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(S.amount)}" />${tokenChip(from)}</div>
-    </div>
-    <button class="flip" data-act="flip" aria-label="${t('Switch direction')}">↓</button>
-    <div class="field">
-      <label><span>${t('You receive')}</span><span class="mono">${isGhost ? '' : estimate()}</span></label>
-      <div class="row"><input disabled value="${isGhost ? t('at trigger') : t('at batch price')}" style="font-size:16px;color:var(--ink-3)" />${tokenChip(to)}</div>
-    </div>
-    ${ghostFields}
-    ${action}
-  </section>`;
-}
-
-function walletCard() {
-  if (!S.account) {
-    return `<section class="card" id="c-wallet"><h2>${t('Get started')}</h2><ol class="steps">
-      <li><span>${t('<b>Connect a wallet</b> (MetaMask, Binance Wallet, OKX…). It switches to BSC Testnet for you.')}</span></li>
-      <li><span>${t(
-        '<b>Get free test tokens</b>: tBNB for gas from the {faucet} (needs a small mainnet BNB balance) or {bot} on Telegram (no requirements), then gBNB and gUSD with one click here.',
-        {
-          faucet: `<a href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('BNB Chain faucet')}</a>`,
-          bot: `<a href="${TBNB_BOT}" target="_blank" rel="noopener">@faucet_trade_bot</a>`,
-        },
-      )}</span></li>
-      <li><span>${t('<b>Place a sealed order.</b> Watch the public ledger: everyone sees a gold bar. You see your trade.')}</span></li>
-    </ol></section>`;
-  }
-  const lowGas = !IS_LOCAL && S.gas < 2_000_000_000_000_000n;
-  return `<section class="card" id="c-wallet">
-    <h2>${t('Your encrypted balances')} <span class="right"><button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? t('Refresh private view') : t('Reveal (only to you)')}</button></span></h2>
-    <div class="balances">
-      <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 90)}</b></div>
-      <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 90)}</b></div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn ghost sm" data-act="faucet" ${S.busy ? 'disabled' : ''}>${t('Get 10 gBNB + 6,000 gUSD')}</button>
-      ${!IS_LOCAL ? `<a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('tBNB faucet ↗')}</a><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('tBNB on Telegram ↗')}</a>` : ''}
-    </div>
-    ${lowGas ? `<p class="hint" style="color:var(--warn)">${t('You have {n} tBNB. Get a little from the faucet to pay gas.', { n: Number(formatUnits(S.gas, 18)).toFixed(4) })}</p>` : ''}
-  </section>`;
-}
-
-function batchCard() {
-  const b = S.batch;
-  if (!b)
-    return `<section class="card" id="c-batch"><h2>${t('Current batch')}</h2><p class="empty">${t('Loading…')}</p></section>`;
-  const { secsLeft, ready } = batchCountdown();
-  const n = b.marketOrders;
-  const meter = Array.from(
-    { length: Math.max(S.minOrders, Math.min(n, 12)) },
-    (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`,
-  ).join('');
-  const need = Math.max(0, S.minOrders - n);
-  const mm = String(Math.floor(secsLeft / 60)).padStart(1, '0');
-  const ss = String(secsLeft % 60).padStart(2, '0');
-  const status = ready
-    ? `<span class="stamp ok">${t('Ready to close')}</span>`
-    : need
-      ? `<span class="stamp">${need > 1 ? t('Needs {n} more orders', { n: need }) : t('Needs 1 more order')}</span>`
-      : `<span class="stamp">${t('Closes in {t}', { t: `${mm}:${ss}` })}</span>`;
-
-  const pending = S.pending
-    .map(
-      (
-        p,
-      ) => `<div class="item" style="margin-top:10px"><div><div class="what">${t('Batch #{id} is sealed', { id: p.id })}</div><div class="sub">${t('Its totals are being decrypted. Anyone can submit the result.')}</div></div>
-      <button class="btn sm" data-settle="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy === `settle${p.id}` ? '<span class="spin"></span>' : ''}${t('Settle')}</button></div>`,
-    )
-    .join('');
-
-  return `<section class="card" id="c-batch" aria-live="polite">
-    <h2>${t('Current batch')} <span class="right">${status}</span></h2>
-    <div class="batch-head"><span class="num">#${S.currentBatch}</span><span class="muted">${n === 1 ? t('1 sealed order') : t('{n} sealed orders', { n })} · ${S.liveGhosts === 1 ? t('1 ghost order watching') : t('{n} ghost orders watching', { n: S.liveGhosts })}</span></div>
-    <div class="meter" aria-hidden="true">${meter}</div>
-    <div class="kv">
-      <div><small>${t('Spot price')}</small><b>${price(S.spot)}</b></div>
-      <div><small>${t('Pool gBNB')}</small><b>${fmt(S.reserve0, 2)}</b></div>
-      <div><small>${t('Pool gUSD')}</small><b>${fmt(S.reserve1, 0)}</b></div>
-    </div>
-    ${
-      S.account
-        ? `<button class="btn ${ready ? '' : 'ghost'}" style="width:100%;margin-top:14px" data-act="close" ${!ready || S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}${t('Close &amp; settle batch #{id}', { id: S.currentBatch })}</button>
-         <p class="hint">${t('Anyone can close a batch once it has {n} orders and {s}s have passed.', { n: S.minOrders, s: S.dep?.batchSeconds ?? 60 })}</p>`
-        : ''
-    }
-    ${pending}
-  </section>`;
-}
-
-function ledgerCard() {
-  const rows = S.feed
-    .map((o) => {
-      const mine = same(o.trader, S.account);
-      const st = t(BATCH_STATE[o.batchId === S.currentBatch ? 0 : S.pending.some((p) => p.id === o.batchId) ? 1 : 2]);
-      return `<tr class="${mine ? 'mine' : ''}">
-        <td class="num">#${o.id}</td>
-        <td class="num hide-sm">${short(o.trader)}${mine ? ` <span class="muted">${t('(you)')}</span>` : ''}</td>
-        <td>${o.ghostId ? `<span class="muted">${t('ghost check')}</span>` : t('order')}</td>
-        <td>${sealed(o.amount0, 64)}</td>
-        <td>${sealed(o.amount1, 64)}</td>
-        <td class="num muted hide-sm">#${o.batchId} ${st}</td>
-      </tr>`;
-    })
-    .join('');
-  const latest = S.recent[0];
-  const settled = latest
-    ? `<div class="split" style="margin-top:14px">
-        <div><h3>${t('Batch #{id} · public result', { id: latest.id })}</h3>
-          <div class="line"><span class="muted">${t('gBNB sold in')}</span><span class="mono">${fmt(latest.batch.total0)}</span></div>
-          <div class="line"><span class="muted">${t('gUSD sold in')}</span><span class="mono">${fmt(latest.batch.total1)}</span></div>
-          <div class="line"><span class="muted">${t('Price after')}</span><span class="mono">${price(latest.batch.priceAfter)}</span></div></div>
-        <div><h3>${t('Still secret')}</h3>
-          <div class="line"><span class="muted">${t('Who sold what')}</span>${sealed(undefined, 60)}</div>
-          <div class="line"><span class="muted">${t("Each order's size")}</span>${sealed(undefined, 60)}</div>
-          <div class="line"><span class="muted">${t('Ghost trigger prices')}</span>${sealed(undefined, 60)}</div></div>
+  const noGas = connected && !IS_LOCAL && S.loaded && S.gas === 0n;
+  const gas = noGas
+    ? `<div class="sw-gas">
+        <b>${t('You need a little test BNB for fees')}</b>
+        <span>${t('It’s free. Send it to your address, then come back. This page updates by itself.')}</span>
+        <div class="sw-gas-act">
+          <button class="btn ghost sm" data-act="copyaddr">${t('Copy my address')}</button>
+          <a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Telegram bot')} ↗</a>
+          <a class="btn ghost sm" href="${TBNB_FAUCET}" target="_blank" rel="noopener">${t('BNB faucet')} ↗</a>
+        </div>
       </div>`
     : '';
-  return `<section class="card" id="c-ledger">
-    <h2>${t('What the chain sees')} <span class="right muted">${t('latest orders')}</span></h2>
-    ${
-      rows
-        ? `<div style="overflow-x:auto"><table class="ledger"><thead><tr><th>${t('Order')}</th><th class="hide-sm">${t('Trader')}</th><th>${t('Type')}</th><th>${t('gBNB in')}</th><th>${t('gUSD in')}</th><th class="hide-sm">${t('Batch')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : historyReady
-          ? `<p class="empty">${t('No orders yet. Be the first: everyone will see a gold bar.')}</p>`
-          : `<p class="empty">${t('Loading orders…')}</p>`
-    }
-    ${settled}
+
+  const second = isGhost
+    ? `<div class="sw-field">
+        <label for="trigger">${S.above ? t('Sell when the price rises to') : t('Sell when the price drops to')}</label>
+        <div class="sw-row"><input id="trigger" class="sw-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.trigger)}" /><span class="sw-unit">gUSD</span></div>
+        <div class="sw-sub"><span>${t('Now {p}', { p: price(S.spot) })}</span>
+          <span class="seg sm" role="group" aria-label="${t('Direction')}">
+            <button data-above="0" aria-pressed="${!S.above}">${t('Drops to')}</button>
+            <button data-above="1" aria-pressed="${S.above}">${t('Rises to')}</button>
+          </span></div>
+      </div>
+      <div class="sw-line"><span>${t('Expires in')}</span><span class="seg sm">${[1, 3, 7].map((d) => `<button data-days="${d}" aria-pressed="${S.days === d}">${d > 1 ? t('{d} days', { d }) : t('1 day')}</button>`).join('')}</span></div>`
+    : `<div class="sw-field">
+        <label>${t('Buy')}</label>
+        <div class="sw-row"><output class="sw-amt dim" id="sw-est">${estimateNum()}</output>${tokenChip(to)}</div>
+        <div class="sw-sub"><span>${t('Fills at the batch price')}</span></div>
+      </div>`;
+
+  return `<section class="card sw-card" id="c-trade" aria-label="${t('Trade')}">
+    <div class="sw-tabs" role="tablist">
+      <button role="tab" data-tab="swap" aria-selected="${!isGhost}">${t('Swap')}</button>
+      <button role="tab" data-tab="ghost" aria-selected="${isGhost}">${t('Limit')}</button>
+    </div>
+    <div class="sw-field">
+      <label for="amount">${t('Sell')}</label>
+      <div class="sw-row"><input id="amount" class="sw-amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.amount)}" />${tokenChip(from)}</div>
+      ${balRow}
+    </div>
+    <button class="flip" data-act="flip" aria-label="${t('Switch direction')}">↓</button>
+    ${second}
+    ${gas}
+    ${actionButton()}
+    ${batchStrip()}
   </section>`;
 }
 
+/** When your order fills: the open batch, in one line. */
+function batchStrip() {
+  const b = S.batch;
+  if (!b) return `<div class="sw-batch batch-head"><span>${t('Loading…')}</span></div>`;
+  const { secsLeft, ready } = batchCountdown();
+  const n = b.marketOrders;
+  const need = Math.max(0, S.minOrders - n);
+  const mm = Math.floor(secsLeft / 60);
+  const ss = String(secsLeft % 60).padStart(2, '0');
+  const when = ready
+    ? t('Ready to close')
+    : need
+      ? need > 1
+        ? t('Needs {n} more orders', { n: need })
+        : t('Needs 1 more order')
+      : t('Closes in {t}', { t: `${mm}:${ss}` });
+  const pending = S.pending
+    .map(
+      (p) =>
+        `<div class="sw-line"><span>${t('Batch #{id} is closed. Anyone can settle it.', { id: p.id })}</span><button class="btn sm" data-settle="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy === `settle${p.id}` ? '<span class="spin"></span>' : ''}${t('Settle')}</button></div>`,
+    )
+    .join('');
+  return `<div class="sw-batch batch-head" aria-live="polite">
+      <span>${t('Batch #{id}', { id: S.currentBatch })} · ${n === 1 ? t('1 hidden order') : t('{n} hidden orders', { n })}</span>
+      <span class="stamp ${ready ? 'ok' : ''}">${when}</span>
+      ${S.account && ready ? `<button class="btn sm" data-act="close" ${S.busy ? 'disabled' : ''}>${S.busy === 'close' ? '<span class="spin"></span>' : ''}${t('Close batch')}</button>` : ''}
+    </div>
+    ${pending}
+    <details class="sw-more"><summary>${t('1 gBNB = {p} gUSD', { p: price(S.spot) })}<span>${t('Details')}</span></summary>
+      <div class="sw-line"><span>${t('How it works')}</span><span>${t('Orders wait in a batch, then all fill at one price.')}</span></div>
+      <div class="sw-line"><span>${t('Batch closes')}</span><span>${t('After {s}s and {n} orders. Anyone can close it.', { s: S.dep?.batchSeconds ?? 60, n: S.minOrders })}</span></div>
+      <div class="sw-line"><span>${t('Pool')}</span><span>${fmt(S.reserve0, 2)} gBNB · ${fmt(S.reserve1, 0)} gUSD</span></div>
+      <div class="sw-line"><span>${t('Hidden limit orders')}</span><span>${t('{used} of {max} slots used', { used: S.liveGhosts, max: S.maxGhosts })}</span></div>
+    </details>`;
+}
+
+/** Your balances and orders. Shown once a wallet is connected. */
 function myCard() {
   if (!S.account) return '';
   const claimable = S.myOrders.filter((o) => batchStatus(o).key === 'Ready to claim');
-  // A ghost's check is worth claiming only if it fired. Once revealed, skip the zero ones.
+  // A limit order's check is worth claiming only if it fired. Once revealed, skip the zero ones.
   const worthClaiming = claimable.filter(
     (o) => !(S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n),
   );
   const orders = S.myOrders
-    // Ghost checks that were claimed, or are revealed as zero, are noise: show only the newest one.
+    // Limit checks that were claimed, or are revealed as zero, are noise: show only the newest one.
     .filter((o, i, all) => {
       if (!o.ghostId) return true;
       const zero = S.revealed.get(o.amount0) === 0n && S.revealed.get(o.amount1) === 0n;
@@ -1485,7 +1371,7 @@ function myCard() {
           : st.key === 'Ready to claim'
             ? `<button class="btn sm" data-claim="${o.id}" ${S.busy ? 'disabled' : ''}>${t('Claim')}</button>`
             : `<span class="stamp ${st.cls}">${st.label}</span>`;
-      return `<div class="item"><div><div class="what">${orderLabel(o)}</div><div class="sub">${t('Order #{id} · batch #{b}', { id: o.id, b: o.batchId })}${o.ghostId ? t(' · from ghost #{g}', { g: o.ghostId }) : ''} · ${st.label}</div></div>${btn}</div>`;
+      return `<div class="item"><div><div class="what">${orderLabel(o)}</div><div class="sub">${t('Order #{id} · batch #{b}', { id: o.id, b: o.batchId })}${o.ghostId ? t(' · from limit #{g}', { g: o.ghostId }) : ''}</div></div>${btn}</div>`;
     })
     .join('');
   const ghosts = S.myGhosts
@@ -1502,19 +1388,73 @@ function myCard() {
             ? `<span class="muted">${t('fired (nothing left)')}</span>`
             : `<span class="revealed">${t('{amt} waiting', { amt: r0 ? `${fmt(r0)} gBNB` : `${fmt(r1)} gUSD` })}</span>`;
       const expired = Number(g.expiresAt) < Math.max(S.now, S.chainTime);
-      return `<div class="item"><div><div class="what">${t('Ghost #{id}: fire when price {dir} {trig}', { id: g.id, dir, trig })}</div><div class="sub">${left} · ${expired ? t('expired') : t('expires {date}', { date: new Date(Number(g.expiresAt) * 1000).toLocaleString() })}</div></div>
+      return `<div class="item"><div><div class="what">${t('Limit #{id}: sell when price {dir} {trig}', { id: g.id, dir, trig })}</div><div class="sub">${left} · ${expired ? t('expired') : t('expires {date}', { date: new Date(Number(g.expiresAt) * 1000).toLocaleDateString() })}</div></div>
         <button class="btn ghost sm" data-cancelghost="${g.id}" ${S.busy ? 'disabled' : ''}>${expired ? t('Withdraw') : t('Cancel')}</button></div>`;
     })
     .join('');
-  return `<section class="card" id="c-mine">
-    <h2>${t('Your orders')} <span class="right">${
-      worthClaiming.length > 1
-        ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>${t('Claim all ({n})', { n: worthClaiming.length })}</button>`
+  const lowGas = !IS_LOCAL && S.gas > 0n && S.gas < 2_000_000_000_000_000n;
+  return `<section class="card sw-mine" id="c-mine">
+    <div class="sw-head"><h2>${t('Your wallet')}</h2>
+      <button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? t('Refresh') : t('Show amounts')}</button></div>
+    <div class="balances">
+      <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 80)}</b></div>
+      <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 80)}</b></div>
+    </div>
+    <p class="hint">${t('Only you can see these. Others see gold bars.')} <button class="linkish" data-act="faucet" ${S.busy ? 'disabled' : ''}>${t('Get test tokens')}</button>${lowGas ? ` · <span style="color:var(--warn)">${t('Low on test BNB.')}</span> <a href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Top up')} ↗</a>` : ''}</p>
+    ${
+      S.myOrders.length || S.myGhosts.length || !historyReady
+        ? `<div class="sw-head" style="margin-top:18px"><h2>${t('Your orders')}</h2>${
+            worthClaiming.length > 1
+              ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>${t('Claim all ({n})', { n: worthClaiming.length })}</button>`
+              : ''
+          }</div>
+          ${ghosts ? `<div class="list" style="margin-bottom:10px">${ghosts}</div>` : ''}
+          <div class="list">${orders || `<p class="empty">${historyReady ? t('No orders yet.') : t('Loading orders…')}</p>`}</div>`
         : ''
-    }</span></h2>
-    ${ghosts ? `<div class="list" style="margin-bottom:10px">${ghosts}</div>` : ''}
-    <div class="list">${orders || `<p class="empty">${historyReady ? t('No orders yet.') : t('Loading orders…')}</p>`}</div>
-    ${S.myOrders.length || S.myGhosts.length ? `<p class="hint">${t('Payouts arrive as encrypted balances. Press <b>Reveal</b> to see amounts; nobody else can.')}</p>` : ''}
+    }
+  </section>`;
+}
+
+/** What everyone else sees: the same orders, with every amount hidden. */
+function ledgerCard() {
+  const rows = S.feed
+    .slice(0, 8)
+    .map((o) => {
+      const mine = same(o.trader, S.account);
+      return `<tr class="${mine ? 'mine' : ''}">
+        <td class="num">#${o.id}</td>
+        <td class="num">${mine ? t('you') : short(o.trader)}</td>
+        <td>${o.ghostId ? t('limit check') : t('swap')}</td>
+        <td>${sealed(o.amount0, 56)}</td>
+        <td>${sealed(o.amount1, 56)}</td>
+      </tr>`;
+    })
+    .join('');
+  const latest = S.recent[0];
+  const settled = latest
+    ? `<details class="sw-more"><summary>${t('Last batch result')}<span>#${latest.id}</span></summary>
+        <div class="split">
+          <div><h3>${t('Public')}</h3>
+            <div class="line"><span class="muted">${t('gBNB sold in')}</span><span class="mono">${fmt(latest.batch.total0)}</span></div>
+            <div class="line"><span class="muted">${t('gUSD sold in')}</span><span class="mono">${fmt(latest.batch.total1)}</span></div>
+            <div class="line"><span class="muted">${t('Price after')}</span><span class="mono">${price(latest.batch.priceAfter)}</span></div></div>
+          <div><h3>${t('Still hidden')}</h3>
+            <div class="line"><span class="muted">${t('Who sold what')}</span>${sealed(undefined, 60)}</div>
+            <div class="line"><span class="muted">${t("Each order's size")}</span>${sealed(undefined, 60)}</div>
+            <div class="line"><span class="muted">${t('Limit prices')}</span>${sealed(undefined, 60)}</div></div>
+        </div>
+      </details>`
+    : '';
+  return `<section class="card sw-public" id="c-ledger">
+    <div class="sw-head"><h2>${t('What everyone else sees')}</h2></div>
+    ${
+      rows
+        ? `<table class="ledger"><thead><tr><th>${t('Order')}</th><th>${t('Wallet')}</th><th>${t('Type')}</th><th>gBNB</th><th>gUSD</th></tr></thead><tbody>${rows}</tbody></table>`
+        : historyReady
+          ? `<p class="empty">${t('No orders yet. Yours will show here as a gold bar.')}</p>`
+          : `<p class="empty">${t('Loading orders…')}</p>`
+    }
+    ${settled}
   </section>`;
 }
 
@@ -1551,10 +1491,7 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
-      else if (a === 'nav' || a === 'navclose') {
-        S.nav = a === 'nav' ? !S.nav : false;
-        render();
-      } else if (a === 'cta') {
+      else if (a === 'cta') {
         if (S.track === 'launch') return Launch.scrollToCreate();
         if (S.track === 'raise') return Raise.scrollToCreate();
         document
@@ -1644,11 +1581,20 @@ function bind() {
   const amount = document.getElementById('amount') as HTMLInputElement | null;
   amount?.addEventListener('input', () => {
     S.amount = amount.value.replace(/[^0-9.]/g, '');
-    const est = amount.closest('.card')?.querySelectorAll('.field label .mono')[0];
-    if (est && S.tab === 'swap') est.textContent = estimate();
+    syncTrade();
   });
+  app.querySelectorAll<HTMLElement>('[data-max]').forEach((el) =>
+    el.addEventListener('click', () => {
+      const v = S.revealed.get(S.sellToken === 0 ? S.bal0 : S.bal1);
+      if (typeof v === 'bigint') S.amount = formatUnits(v, DEC);
+      render();
+    }),
+  );
   const trigger = document.getElementById('trigger') as HTMLInputElement | null;
-  trigger?.addEventListener('input', () => (S.trigger = trigger.value.replace(/[^0-9.]/g, '')));
+  trigger?.addEventListener('input', () => {
+    S.trigger = trigger.value.replace(/[^0-9.]/g, '');
+    syncTrade();
+  });
 }
 
 // ================================================================ boot
@@ -1718,7 +1664,7 @@ async function boot() {
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
     if (inModule() && S.track === 'launch') Launch.tick();
     if (inModule() && S.track === 'raise') Raise.tick();
-    const el = document.querySelector('.card[aria-live] .stamp');
+    const el = document.querySelector('.sw-batch .stamp');
     if (el && !S.busy) {
       const { secsLeft, ready } = batchCountdown();
       const need = Math.max(0, S.minOrders - (S.batch?.marketOrders ?? 0));

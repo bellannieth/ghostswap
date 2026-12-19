@@ -412,18 +412,18 @@ export function createLaunchModule(ctx: LaunchCtx) {
 
     if (l.state === 0 && left > 0) {
       if (!ctx.isLocal && ctx.loaded() && ctx.gas() === 0n)
-        return `<div class="step-title">${t('Step 1: get free tBNB for gas')}</div>${ctx.gasOptions()}`;
+        return `<div class="step-title">${t('You need a little test BNB for fees')}</div>${ctx.gasOptions()}`;
       if (ctx.loaded() && isZero(ctx.gusdHandle()))
-        return `<button class="btn big" data-lact="faucet" ${dis()}>${spin('lfaucet')}${t('Step 2: get free 6,000 gUSD')}</button>`;
+        return `<button class="btn big" data-lact="faucet" ${dis()}>${spin('lfaucet')}${t('Get free test tokens')}</button>`;
       if (!L.operatorOk)
-        return `<button class="btn big" data-lact="enable" ${dis()}>${spin('lenable')}${t('Step 3: enable bidding')}</button>
-          <p class="hint">${t('One-time: lets Ghost Launch take the amount you encrypt.')}</p>`;
+        return `<button class="btn big" data-lact="enable" ${dis()}>${spin('lenable')}${t('Enable bidding')}</button>
+          <p class="hint">${t('One-time approval.')}</p>`;
       return `<div class="field">
-          <label for="lbid"><span>${t('Your sealed bid (gUSD)')}</span><span>${t('balance {b}', { b: ctx.sealed(ctx.gusdHandle(), 56) })}</span></label>
+          <label for="lbid"><span>${t('Your hidden bid (gUSD)')}</span><span>${t('balance {b}', { b: ctx.sealed(ctx.gusdHandle(), 56) })}</span></label>
           <div class="row"><input id="lbid" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(L.bid)}" /><span class="token usd"><i></i>gUSD</span></div>
         </div>
         <button class="btn big" data-lact="bid" ${dis()}>${spin('lbid')}${t('Encrypt &amp; place sealed bid')}</button>
-        <p class="hint">${t('You can bid more than once; your total counts up to the {cap} gUSD wallet cap and anything above it is refunded at once. A bid can’t be withdrawn.', { cap: fmt(l.walletCap, 0) })}</p>`;
+        <p class="hint">${t('Max {cap} gUSD per wallet. Bids can’t be withdrawn.', { cap: fmt(l.walletCap, 0) })}</p>`;
     }
     if (l.state === 0 || l.state === 1)
       return `<button class="btn big" data-lact="close" ${dis()}>${spin('lclose')}${l.state === 0 ? t('Close &amp; finalize launch') : t('Finalize with decryption proof')}</button>
@@ -442,7 +442,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
       return `<section class="card"><h2>${t('Launch')}</h2><p class="empty">${t('Loading…')}</p></section>`;
     const l = selected();
     if (!l)
-      return `<section class="card" aria-label="${t('Launch')}"><h2>${t('No launches yet')}</h2><p class="empty">${t('Start the first one with Create a launch. It takes one transaction.')}</p></section>`;
+      return `<section class="card" aria-label="${t('Launch')}"><h2>${t('No launches yet')}</h2><p class="empty">${t('Create the first one.')}</p></section>`;
     const result =
       l.state >= 2 && l.totalRaised > 0n
         ? `<div><small>${t('Total raised')}</small><b>${fmt(l.totalRaised, 0)}</b></div><div><small>${t('Price per token')}</small><b>${l.state === 2 ? price(l) : '—'}</b></div>`
@@ -455,7 +455,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
             ${L.hasBid ? `<div class="b"><small>${t('Your bid')}</small><b>${ctx.sealed(L.contribution, 80)}</b></div>` : ''}
             ${l.state === 2 ? `<div class="b"><small>${t('Your {sym}', { sym: esc(l.symbol) })}</small><b>${ctx.sealed(L.tokenBal, 80)}</b></div>` : ''}
           </div>
-          <button class="btn ghost sm" style="margin-top:10px" data-lact="reveal" ${dis()}>${spin('lreveal')}${t('Reveal (only to you)')}</button>`
+          <button class="btn ghost sm" style="margin-top:10px" data-lact="reveal" ${dis()}>${spin('lreveal')}${t('Show amounts')}</button>`
         : '';
     return `<section class="card" aria-label="${t('Launch')}" aria-live="polite">
       <h2>${esc(l.name)} <span class="muted mono">$${esc(l.symbol)}</span> <span class="right">${stamp(l)}</span></h2>
@@ -557,8 +557,10 @@ export function createLaunchModule(ctx: LaunchCtx) {
       </div>
       <div class="field"><label><span>${t('Bidding stays open for')}</span></label><div class="seg">${dur}</div></div>
       ${action}
-      <p class="hint">${t('Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.')}</p>
-      <p class="hint">${t('On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.')}</p>
+      <details class="sw-more"><summary>${t('What happens next')}<span>${t('Details')}</span></summary>
+        <p class="hint">${t('Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.')}</p>
+        <p class="hint">${t('On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.')}</p>
+      </details>
     </section>`;
   }
 

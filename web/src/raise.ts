@@ -548,7 +548,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
         <div class="b"><small>${t('tBNB (public)')}</small><b>${bnb(ctx.gas())}</b></div>
         <div class="b"><small>${t('gwBNB (encrypted)')}</small><b>${ctx.sealed(R.wrapped, 80)}</b></div>
       </div>
-      <button class="btn ghost sm" style="margin-top:10px" data-ract="reveal" ${dis()}>${spin('rreveal')}${t('Reveal (only to you)')}</button>
+      <button class="btn ghost sm" style="margin-top:10px" data-ract="reveal" ${dis()}>${spin('rreveal')}${t('Show amounts')}</button>
       <div class="field" style="margin-top:14px"><label for="rwrap"><span>${t('Wrap tBNB')}</span><span class="muted">${t('public amount')}</span></label>
         <div class="row"><input id="rwrap" inputmode="decimal" autocomplete="off" placeholder="0.0" value="${esc(R.wrapIn)}" /><button class="btn sm" data-ract="wrap" ${dis()}>${spin('rwrap')}${t('Wrap')}</button></div></div>
       <div class="field"><label for="runwrap"><span>${t('Unwrap to tBNB')}</span><span class="muted">${t('public amount')}</span></label>
@@ -563,11 +563,10 @@ export function createRaiseModule(ctx: RaiseCtx) {
     const left = secsLeft(r);
     if (r.state === 0 && left > 0) {
       if (!ctx.isLocal && ctx.loaded() && ctx.gas() === 0n)
-        return `<div class="step-title">${t('Step 1: get free tBNB')}</div>${ctx.gasOptions()}`;
-      if (isZero(R.wrapped))
-        return `<p class="hint">${t('Step 2: wrap some tBNB into gwBNB in Your gwBNB, below.')}</p>`;
+        return `<div class="step-title">${t('You need a little test BNB for fees')}</div>${ctx.gasOptions()}`;
+      if (isZero(R.wrapped)) return `<p class="hint">${t('First, wrap some tBNB into gwBNB below.')}</p>`;
       if (!R.operatorOk)
-        return `<button class="btn big" data-ract="enable" ${dis()}>${spin('renable')}${t('Step 3: enable contributing')}</button>
+        return `<button class="btn big" data-ract="enable" ${dis()}>${spin('renable')}${t('Enable contributing')}</button>
           <p class="hint">${t('One-time per raise: lets it take the amount you encrypt.')}</p>`;
       return `<div class="field">
           <label for="rgive"><span>${t('Your sealed contribution (gwBNB)')}</span><span>${t('balance {b}', { b: ctx.sealed(R.wrapped, 56) })}</span></label>
@@ -609,7 +608,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
     if (!R.loaded) return `<section class="card"><h2>${t('Raise')}</h2><p class="empty">${t('Loading…')}</p></section>`;
     const r = selected();
     if (!r)
-      return `<section class="card" aria-label="${t('Raise')}"><h2>${t('No raises yet')}</h2><p class="empty">${t('Start the first one with Create a raise. It takes one transaction.')}</p></section>`;
+      return `<section class="card" aria-label="${t('Raise')}"><h2>${t('No raises yet')}</h2><p class="empty">${t('Create the first one.')}</p></section>`;
     const total =
       r.state >= 2 && r.totalRaised > 0n
         ? `<b>${fmt(r.totalRaised)}</b>`

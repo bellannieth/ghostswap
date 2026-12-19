@@ -28,7 +28,7 @@ export const TRACKS: Track[] = [
     partner: 'Zama',
     module: 'Ghost Swap',
     live: true,
-    pitch: tx('Encrypted swaps in sealed batches, plus stop-loss orders nobody can see.'),
+    pitch: tx('Swap tokens. Nobody sees how much.'),
     plan: [],
     icon: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   },
@@ -37,7 +37,7 @@ export const TRACKS: Track[] = [
     partner: 'Nym',
     module: 'Ghost Route',
     live: true,
-    pitch: tx('Every request the app makes to BNB Chain goes through the Nym mixnet, with a live routing report.'),
+    pitch: tx('Hide your IP address while you use the app.'),
     plan: [
       tx('Send RPC and relayer traffic through Nym mix-fetch, with a switch that blocks any clearnet bypass.'),
       tx('Publish the report: every flow listed, source IP with and without the mixnet, and latency for three flows.'),
@@ -49,7 +49,7 @@ export const TRACKS: Track[] = [
     partner: 'Flap',
     module: 'Ghost Raise',
     live: false,
-    pitch: tx('Private fundraising on Flap Pool Launch: contributions stay hidden until the raise closes.'),
+    pitch: tx('Raise funds. Contributions stay hidden until the end.'),
     plan: [
       tx('Contributors commit encrypted amounts; only the total is revealed at the close.'),
       tx('The launch then runs through Flap Pool Launch on BNB Testnet with the final allocation.'),
@@ -61,7 +61,7 @@ export const TRACKS: Track[] = [
     partner: 'Zama',
     module: 'Ghost Launch',
     live: true,
-    pitch: tx('Fair meme launches with sealed, encrypted bids: one price for everyone, no sniping, no whale-watching.'),
+    pitch: tx('Launch a token with hidden bids. Everyone pays one price.'),
     plan: [
       tx('Sealed bids encrypted with Zama FHE; allocation follows public, auditable rules.'),
       tx('After launch, trade it through Ghost Swap’s sealed batches so nobody sees your size.'),
