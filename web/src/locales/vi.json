@@ -605,5 +605,9 @@
   "No activity yet. Your swaps show up here.": "Chưa có hoạt động. Các lần hoán đổi sẽ hiện ở đây.",
   "Ghost Launch · hidden": "Ghost Launch · ẩn",
   "View launch": "Xem đợt ra mắt",
-  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB và gUSD theo giá pool hiện tại. Chỉ bạn thấy được."
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB và gUSD theo giá pool hiện tại. Chỉ bạn thấy được.",
+  "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "Cần ít nhất {n} tBNB để nhận. Dùng để trả phí mạng. Bạn có {b}.",
+  "Hold at least {n} tBNB to claim. You have {b}.": "Cần ít nhất {n} tBNB để nhận. Bạn có {b}.",
+  "Hold at least {n} tBNB to claim. It pays the network fee.": "Cần ít nhất {n} tBNB để nhận. Dùng để trả phí mạng.",
+  "Get tBNB": "Nhận tBNB"
 }

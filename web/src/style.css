@@ -4008,3 +4008,20 @@ header.top .pill.acct {
     animation: none;
   }
 }
+.dr-note {
+  margin: 8px 2px 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.dr-note.warn {
+  color: var(--warn);
+}
+.dr-note a {
+  color: var(--gold);
+}
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+}
+.sw-gas small {
+  color: var(--ink-3);
+}

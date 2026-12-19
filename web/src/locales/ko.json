@@ -605,5 +605,9 @@
   "No activity yet. Your swaps show up here.": "아직 활동이 없어요. 스왑하면 여기에 표시돼요.",
   "Ghost Launch · hidden": "Ghost Launch · 숨김",
   "View launch": "출시 보기",
-  "gBNB and gUSD at today’s pool price. Only you can see this.": "현재 풀 가격 기준 gBNB와 gUSD. 나만 볼 수 있어요."
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "현재 풀 가격 기준 gBNB와 gUSD. 나만 볼 수 있어요.",
+  "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "받으려면 최소 {n} tBNB가 필요해요. 네트워크 수수료로 쓰여요. 보유: {b}.",
+  "Hold at least {n} tBNB to claim. You have {b}.": "받으려면 최소 {n} tBNB가 필요해요. 보유: {b}.",
+  "Hold at least {n} tBNB to claim. It pays the network fee.": "받으려면 최소 {n} tBNB가 필요해요. 네트워크 수수료로 쓰여요.",
+  "Get tBNB": "tBNB 받기"
 }

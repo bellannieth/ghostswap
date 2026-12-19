@@ -605,5 +605,9 @@
   "No activity yet. Your swaps show up here.": "還沒有動態。你的兌換會顯示在這裡。",
   "Ghost Launch · hidden": "Ghost Launch · 隱藏",
   "View launch": "查看發行",
-  "gBNB and gUSD at today’s pool price. Only you can see this.": "按目前池價格計算的 gBNB 和 gUSD。只有你能看到。"
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "按目前池價格計算的 gBNB 和 gUSD。只有你能看到。",
+  "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "至少持有 {n} tBNB 才能領取，用於支付網路手續費。你有 {b}。",
+  "Hold at least {n} tBNB to claim. You have {b}.": "至少持有 {n} tBNB 才能領取。你有 {b}。",
+  "Hold at least {n} tBNB to claim. It pays the network fee.": "至少持有 {n} tBNB 才能領取，用於支付網路手續費。",
+  "Get tBNB": "取得 tBNB"
 }

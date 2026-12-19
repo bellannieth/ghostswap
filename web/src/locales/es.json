@@ -605,5 +605,9 @@
   "No activity yet. Your swaps show up here.": "Aún no hay actividad. Tus intercambios aparecerán aquí.",
   "Ghost Launch · hidden": "Ghost Launch · oculto",
   "View launch": "Ver lanzamiento",
-  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB y gUSD al precio actual del pool. Solo tú puedes verlo."
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB y gUSD al precio actual del pool. Solo tú puedes verlo.",
+  "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "Necesitas al menos {n} tBNB para reclamar. Paga la comisión de red. Tienes {b}.",
+  "Hold at least {n} tBNB to claim. You have {b}.": "Necesitas al menos {n} tBNB para reclamar. Tienes {b}.",
+  "Hold at least {n} tBNB to claim. It pays the network fee.": "Necesitas al menos {n} tBNB para reclamar. Paga la comisión de red.",
+  "Get tBNB": "Conseguir tBNB"
 }

@@ -17,7 +17,7 @@ import {
 import { GhostBNBAbi } from './abi/GhostBNB';
 import { GhostRaiseAbi } from './abi/GhostRaise';
 import { GhostRaiseFactoryAbi } from './abi/GhostRaiseFactory';
-import { type Deployment, getFhevm, publicClient } from './chain';
+import { type Deployment, getFhevm, MIN_GAS_WEI, publicClient } from './chain';
 import { t } from './i18n';
 import { createPermits } from './permits';
 
@@ -562,7 +562,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
     if (!me) return `<button class="btn big" data-act="connect">${t('Connect wallet')}</button>`;
     const left = secsLeft(r);
     if (r.state === 0 && left > 0) {
-      if (!ctx.isLocal && ctx.loaded() && ctx.gas() === 0n)
+      if (!ctx.isLocal && ctx.loaded() && ctx.gas() < MIN_GAS_WEI)
         return `<div class="step-title">${t('You need a little test BNB for fees')}</div>${ctx.gasOptions()}`;
       if (isZero(R.wrapped)) return `<p class="hint">${t('First, wrap some tBNB into gwBNB below.')}</p>`;
       if (!R.operatorOk)

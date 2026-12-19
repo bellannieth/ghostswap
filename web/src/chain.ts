@@ -33,6 +33,10 @@ export type Deployment = {
 };
 
 /** Which deployment the site uses. `?chain=31337` switches to a local Hardhat node for development. */
+/** tBNB to hold before a claim: a faucet claim costs about 0.00003 tBNB in fees, so this leaves room. */
+export const MIN_GAS_WEI = 100_000_000_000_000n; // 0.0001 tBNB
+export const MIN_GAS_TEXT = '0.0001';
+
 export const CHAIN_ID = Number(new URLSearchParams(location.search).get('chain') ?? '97');
 export const IS_LOCAL = CHAIN_ID === 31337;
 

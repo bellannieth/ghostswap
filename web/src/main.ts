@@ -28,6 +28,8 @@ import {
   getFhevm,
   loadDeployment,
   publicClient,
+  MIN_GAS_TEXT,
+  MIN_GAS_WEI,
 } from './chain';
 import { LANGS, lang, ready, setLang, t, type Lang } from './i18n';
 import { initFx, scrambleNew, spotlight } from './fx';
@@ -686,7 +688,21 @@ async function busy(tag: string, fn: () => Promise<unknown>) {
   }
 }
 
-const faucet = () =>
+/** Not enough tBNB to pay a claim's fee (known only once the balance was read for this account). */
+const gasShort = () => !IS_LOCAL && !!S.account && S.gasFor === S.account && S.gas < MIN_GAS_WEI;
+const tbnbLeft = () => Number(formatUnits(S.gas, 18)).toFixed(4);
+
+const faucet = () => {
+  if (gasShort())
+    return toast(
+      t('Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.', { n: MIN_GAS_TEXT, b: tbnbLeft() }),
+      'err',
+      9000,
+    );
+  return claimFaucet();
+};
+
+const claimFaucet = () =>
   busy('faucet', async () => {
     if ((await send(t('Claim 10 gBNB'), () => write('faucet', tok(0), GhostTokenAbi, []))) === false) return;
     await send(t('Claim 6,000 gUSD'), () => write('faucet', tok(1), GhostTokenAbi, []));
@@ -1300,7 +1316,8 @@ function drawer() {
     <div class="dr-body">${
       S.drawerTab === 'tokens'
         ? `<ul class="dr-list">${tokenRow(0)}${tokenRow(1)}${launchRows}${gasRow}</ul>
-           <button class="btn ghost dr-faucet" data-act="faucet" ${dis}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Get 10 gBNB + 6,000 gUSD')}</button>`
+           <button class="btn ghost dr-faucet" data-act="faucet" ${dis} ${gasShort() ? 'aria-disabled="true"' : ''}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Get 10 gBNB + 6,000 gUSD')}</button>
+           <p class="dr-note ${gasShort() ? 'warn' : ''}">${t('Hold at least {n} tBNB to claim. You have {b}.', { n: MIN_GAS_TEXT, b: tbnbLeft() })}${gasShort() ? ` <a href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Get tBNB')} ↗</a>` : ''}</p>`
         : activity
           ? `<ul class="dr-list">${activity}</ul>`
           : `<p class="empty">${historyReady ? t('No activity yet. Your swaps show up here.') : t('Loading orders…')}</p>`
@@ -1321,7 +1338,7 @@ type Next = { act: string; label: string; disabled?: boolean };
 function nextStep(): Next {
   const isGhost = S.tab === 'ghost';
   if (!S.account) return { act: 'connect', label: t('Connect wallet') };
-  if (S.loaded && !IS_LOCAL && S.gas === 0n) return { act: '', label: t('Add test BNB to continue'), disabled: true };
+  if (gasShort()) return { act: '', label: t('Add test BNB to continue'), disabled: true };
   if (S.loaded && isZero(S.bal0) && isZero(S.bal1)) return { act: 'faucet', label: t('Get free test tokens') };
   if (!S.operatorOk) return { act: 'enable', label: t('Enable trading') };
   const amt = parsedAmount();
@@ -1390,10 +1407,11 @@ function tradeCard() {
       }</div>`
     : '';
 
-  const noGas = connected && !IS_LOCAL && S.loaded && S.gas === 0n;
+  const noGas = connected && gasShort();
   const gas = noGas
     ? `<div class="sw-gas">
         <b>${t('You need a little test BNB for fees')}</b>
+        <small>${t('Hold at least {n} tBNB to claim. You have {b}.', { n: MIN_GAS_TEXT, b: tbnbLeft() })}</small>
         <span>${t('It’s free. Send it to your address, then come back. This page updates by itself.')}</span>
         <div class="sw-gas-act">
           <button class="btn ghost sm" data-act="copyaddr">${t('Copy my address')}</button>

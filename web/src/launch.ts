@@ -5,7 +5,7 @@ import { type Address, type Hex, type WalletClient, parseUnits } from 'viem';
 import { GhostLaunchAbi } from './abi/GhostLaunch';
 import { GhostPoolAbi } from './abi/GhostPool';
 import { GhostTokenAbi } from './abi/GhostToken';
-import { type Deployment, getFhevm, publicClient } from './chain';
+import { type Deployment, getFhevm, MIN_GAS_TEXT, MIN_GAS_WEI, publicClient } from './chain';
 import { t } from './i18n';
 import { createPermits } from './permits';
 
@@ -291,8 +291,13 @@ export function createLaunchModule(ctx: LaunchCtx) {
       ),
     );
 
-  const faucet = () =>
-    ctx.busy('lfaucet', () => ctx.send(t('Claim 6,000 gUSD'), () => ctx.write('faucet', gusd(), GhostTokenAbi, [])));
+  const faucet = () => {
+    if (!ctx.isLocal && ctx.gas() < MIN_GAS_WEI)
+      return ctx.toast(t('Hold at least {n} tBNB to claim. It pays the network fee.', { n: MIN_GAS_TEXT }), 'err');
+    return ctx.busy('lfaucet', () =>
+      ctx.send(t('Claim 6,000 gUSD'), () => ctx.write('faucet', gusd(), GhostTokenAbi, [])),
+    );
+  };
 
   const placeBid = () =>
     ctx.busy('lbid', async () => {
@@ -463,7 +468,7 @@ export function createLaunchModule(ctx: LaunchCtx) {
     const left = secsLeft(l);
 
     if (l.state === 0 && left > 0) {
-      if (!ctx.isLocal && ctx.loaded() && ctx.gas() === 0n)
+      if (!ctx.isLocal && ctx.loaded() && ctx.gas() < MIN_GAS_WEI)
         return `<div class="step-title">${t('You need a little test BNB for fees')}</div>${ctx.gasOptions()}`;
       if (ctx.loaded() && isZero(ctx.gusdHandle()))
         return `<button class="btn big" data-lact="faucet" ${dis()}>${spin('lfaucet')}${t('Get free test tokens')}</button>`;
