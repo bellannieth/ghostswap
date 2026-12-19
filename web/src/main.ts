@@ -1804,8 +1804,8 @@ async function boot() {
   if (onPay()) Pay.enter();
   try {
     S.dep = await loadDeployment();
-    // Ghost Raise is listed as live only where its contracts are deployed.
-    trackById('raise')!.live = !!S.dep.raiseFactory;
+    // Ghost Raise is listed as live only where its factory is deployed and Flap's Portal accepts it.
+    trackById('raise')!.live = !!S.dep.raiseFactory && S.dep.raiseEnabled === true;
   } catch (e) {
     S.error = errMsg(e);
     render();

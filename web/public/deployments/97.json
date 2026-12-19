@@ -6,5 +6,10 @@
   "startBlock": 149255296,
   "batchSeconds": 60,
   "launchpad": "0x6554f96a0d42a1b5234700f7acd3f135f98521b7",
-  "poolFactory": "0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548"
+  "poolFactory": "0x0fe4fa58d6ccd2b187492ee4015b7ddfd4088548",
+  "gwbnb": "0x700f8c7c81e7b39a78260cecc2d9216f1837a6d0",
+  "raiseFactory": "0xbd509f8f21c7a3f0c3b563cd6d9936e4b68bd285",
+  "flapPortal": "0x000042108465206185A077Edc3F3fd2b49060000",
+  "flapTokenImpl": "0x7777c57ff7dc441c1715b2e36fa581c48B782222",
+  "raiseEnabled": false
 }

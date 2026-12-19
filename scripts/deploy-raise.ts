@@ -55,5 +55,7 @@ dep.gwbnb = gwbnb.address;
 dep.raiseFactory = factory.address;
 dep.flapPortal = portal;
 dep.flapTokenImpl = FLAP_TOKEN_IMPL;
+// The app lists Ghost Raise as live only when this is true. Set it by hand once Flap enables the factory.
+dep.raiseEnabled = chainId === 31337;
 writeFileSync(file, JSON.stringify(dep, null, 2) + '\n');
 console.log('Wrote', file);
