@@ -16,7 +16,7 @@ work until the real flow ships.
 
 **How it works, what stays private and the limits of each module: [WHITEPAPER.md](WHITEPAPER.md).**
 
-**Live demo: https://ghostswap-beta.vercel.app** on **BSC Testnet**, with test tokens (gBNB, gUSD) from a built-in faucet.
+**Live demo: https://useghostagent.xyz** on **BSC Testnet**, with test tokens (gBNB, gUSD) from a built-in faucet.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
   The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
