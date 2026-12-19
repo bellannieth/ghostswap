@@ -6,6 +6,16 @@ export const GhostLaunchAbi = [
         "internalType": "contract GhostToken",
         "name": "quote_",
         "type": "address"
+      },
+      {
+        "internalType": "contract GhostPoolFactory",
+        "name": "poolFactory_",
+        "type": "address"
+      },
+      {
+        "internalType": "uint64",
+        "name": "poolBatchSeconds_",
+        "type": "uint64"
       }
     ],
     "stateMutability": "nonpayable",
@@ -255,6 +265,37 @@ export const GhostLaunchAbi = [
     "anonymous": false,
     "inputs": [
       {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "pool",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "tokens",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "quoteAmount",
+        "type": "uint64"
+      }
+    ],
+    "name": "PoolSeeded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": false,
         "internalType": "bytes32[]",
         "name": "handlesList",
@@ -291,6 +332,19 @@ export const GhostLaunchAbi = [
         "internalType": "uint64",
         "name": "",
         "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_LIQUIDITY_BPS",
+    "outputs": [
+      {
+        "internalType": "uint16",
+        "name": "",
+        "type": "uint16"
       }
     ],
     "stateMutability": "view",
@@ -510,6 +564,11 @@ export const GhostLaunchAbi = [
         "internalType": "uint64",
         "name": "duration",
         "type": "uint64"
+      },
+      {
+        "internalType": "uint16",
+        "name": "liquidityBps",
+        "type": "uint16"
       }
     ],
     "name": "createLaunch",
@@ -612,6 +671,16 @@ export const GhostLaunchAbi = [
             "internalType": "uint64",
             "name": "totalRaised",
             "type": "uint64"
+          },
+          {
+            "internalType": "uint16",
+            "name": "liquidityBps",
+            "type": "uint16"
+          },
+          {
+            "internalType": "contract GhostPool",
+            "name": "pool",
+            "type": "address"
           }
         ],
         "internalType": "struct GhostLaunch.Launch",
@@ -654,6 +723,32 @@ export const GhostLaunchAbi = [
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "poolBatchSeconds",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "poolFactory",
+    "outputs": [
+      {
+        "internalType": "contract GhostPoolFactory",
+        "name": "",
+        "type": "address"
       }
     ],
     "stateMutability": "view",

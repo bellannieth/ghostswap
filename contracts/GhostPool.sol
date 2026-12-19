@@ -143,11 +143,12 @@ contract GhostPool is ZamaMultiChainConfig {
     error BadExpiry();
     error UnknownId();
 
-    constructor(GhostToken token0_, GhostToken token1_, uint64 batchSeconds_) {
+    /// @param owner_ the only address that can call initialize (the deployer, or Ghost Launch for a launch pool)
+    constructor(GhostToken token0_, GhostToken token1_, uint64 batchSeconds_, address owner_) {
         token0 = token0_;
         token1 = token1_;
         batchSeconds = batchSeconds_;
-        owner = msg.sender;
+        owner = owner_;
         // Placeholder so that real ghost ids start at 1 (0 means "market order").
         _ghosts.push();
         _batches[0].openedAt = uint64(block.timestamp);

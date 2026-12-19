@@ -1,4 +1,5 @@
-// Deploys Ghost Swap (two confidential test tokens, the batch pool, the seed liquidity) and Ghost Launch.
+// Deploys Ghost Swap (two confidential test tokens, the batch pool, the seed liquidity) and Ghost Launch
+// (with the factory that opens a Ghost Swap pool for each successful launch).
 // Writes the addresses the website needs to web/public/deployments/<chainId>.json.
 //
 //   npx hardhat run scripts/deploy.ts --network localhost
@@ -25,7 +26,12 @@ const gbnb = await viem.deployContract('GhostToken', ['Ghost BNB', 'gBNB', 10n *
 console.log('gBNB', gbnb.address);
 const gusd = await viem.deployContract('GhostToken', ['Ghost USD', 'gUSD', 6_000n * U]);
 console.log('gUSD', gusd.address);
-const pool = await viem.deployContract('GhostPool', [gbnb.address, gusd.address, BATCH_SECONDS]);
+const pool = await viem.deployContract('GhostPool', [
+  gbnb.address,
+  gusd.address,
+  BATCH_SECONDS,
+  deployer.account.address,
+]);
 console.log('GhostPool', pool.address);
 
 for (const hash of [
@@ -36,7 +42,10 @@ for (const hash of [
 }
 await publicClient.waitForTransactionReceipt({ hash: await pool.write.initialize([SEED_GBNB, SEED_GUSD]) });
 console.log('Seeded and initialized. Spot price:', Number(await pool.read.spotPrice()) / 1e6, 'gUSD per gBNB');
-const launchpad = await viem.deployContract('GhostLaunch', [gusd.address]);
+// Each successful launch opens its own Ghost Swap pool through this factory, with the same batch length.
+const poolFactory = await viem.deployContract('GhostPoolFactory');
+console.log('GhostPoolFactory', poolFactory.address);
+const launchpad = await viem.deployContract('GhostLaunch', [gusd.address, poolFactory.address, BATCH_SECONDS]);
 console.log('GhostLaunch', launchpad.address);
 
 const out: Record<string, unknown> = {
@@ -47,6 +56,7 @@ const out: Record<string, unknown> = {
   startBlock: Number(startBlock),
   batchSeconds: Number(BATCH_SECONDS),
   launchpad: launchpad.address,
+  poolFactory: poolFactory.address,
 };
 // A local cleartext node has its own FHEVM contract addresses; the website needs them to build a client.
 if (fhevm.isCleartext) out.fhevmChain = (fhevm.client as unknown as { chain: unknown }).chain;

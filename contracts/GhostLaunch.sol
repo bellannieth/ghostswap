@@ -4,6 +4,8 @@ pragma solidity ^0.8.24;
 import {FHE, euint64, euint128, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {GhostToken} from "./GhostToken.sol";
+import {GhostPool} from "./GhostPool.sol";
+import {GhostPoolFactory} from "./GhostPoolFactory.sol";
 
 /// @title GhostLaunch
 /// @notice Fair meme-token launches with sealed bids.
@@ -20,6 +22,9 @@ import {GhostToken} from "./GhostToken.sol";
 ///         - If at least MIN_BIDDERS wallets bid and the total reaches `softCap`, everyone pays the same price
 ///           (total / saleSupply): each bidder receives contribution * saleSupply / total tokens, paid as an
 ///           encrypted balance only they can read. The creator receives the total raised.
+///         - On success, `liquidityBps` of the raise is paired with freshly minted tokens AT THE LAUNCH PRICE and
+///           seeds a new Ghost Swap pool, so the token trades in sealed batches from its first block. That
+///           liquidity is locked: no one, including the creator, can withdraw it. The creator receives the rest.
 ///         - Otherwise every bidder is refunded in full.
 ///
 /// @dev Privacy limits, stated plainly: who bid is public (addresses), how many wallets bid is public, and the
@@ -35,9 +40,15 @@ contract GhostLaunch is ZamaMultiChainConfig {
     uint32 public constant MAX_BIDDERS = 200;
     uint64 public constant MIN_DURATION = 1 minutes;
     uint64 public constant MAX_DURATION = 7 days;
+    /// @notice Most of the raise that can go into the launch's Ghost Swap pool (50%).
+    uint16 public constant MAX_LIQUIDITY_BPS = 5_000;
 
     /// @notice The token bids are paid in (gUSD on BSC Testnet).
     GhostToken public immutable quote;
+    /// @notice Deploys the Ghost Swap pool for each successful launch.
+    GhostPoolFactory public immutable poolFactory;
+    /// @notice Minimum seconds a batch stays open in launch pools.
+    uint64 public immutable poolBatchSeconds;
 
     // ------------------------------------------------------------------ state
 
@@ -60,6 +71,8 @@ contract GhostLaunch is ZamaMultiChainConfig {
         State state;
         euint64 raised; // encrypted running total
         uint64 totalRaised; // public once finalized
+        uint16 liquidityBps; // share of the raise that seeds the Ghost Swap pool, in basis points
+        GhostPool pool; // the launch's Ghost Swap pool, set on success (zero if no liquidity)
     }
 
     Launch[] private _launches;
@@ -85,6 +98,7 @@ contract GhostLaunch is ZamaMultiChainConfig {
     event LaunchSucceeded(uint256 indexed id, uint64 totalRaised, uint64 saleSupply);
     event LaunchFailed(uint256 indexed id, uint64 totalRaised, uint32 bidders);
     event Claimed(uint256 indexed id, address indexed bidder, bool refund);
+    event PoolSeeded(uint256 indexed id, address indexed pool, uint64 tokens, uint64 quoteAmount);
 
     // ------------------------------------------------------------------ errors
 
@@ -97,8 +111,10 @@ contract GhostLaunch is ZamaMultiChainConfig {
     error NoBid();
     error AlreadyClaimed();
 
-    constructor(GhostToken quote_) {
+    constructor(GhostToken quote_, GhostPoolFactory poolFactory_, uint64 poolBatchSeconds_) {
         quote = quote_;
+        poolFactory = poolFactory_;
+        poolBatchSeconds = poolBatchSeconds_;
     }
 
     // ------------------------------------------------------------------ views
@@ -131,6 +147,8 @@ contract GhostLaunch is ZamaMultiChainConfig {
     // ------------------------------------------------------------------ lifecycle
 
     /// @notice Create a launch and its confidential token. Nothing is minted until the launch succeeds.
+    /// @param liquidityBps share of the raise, in basis points (at most MAX_LIQUIDITY_BPS), that seeds a Ghost Swap
+    ///        pool at the launch price when the launch succeeds. 0 opens no pool.
     function createLaunch(
         string calldata name,
         string calldata symbol,
@@ -138,7 +156,8 @@ contract GhostLaunch is ZamaMultiChainConfig {
         uint64 creatorSupply,
         uint64 softCap,
         uint64 walletCap,
-        uint64 duration
+        uint64 duration,
+        uint16 liquidityBps
     ) external returns (uint256 id) {
         if (
             bytes(name).length == 0 ||
@@ -148,7 +167,9 @@ contract GhostLaunch is ZamaMultiChainConfig {
             saleSupply == 0 ||
             walletCap == 0 ||
             softCap == 0 ||
-            uint256(creatorSupply) + saleSupply > type(uint64).max ||
+            liquidityBps > MAX_LIQUIDITY_BPS ||
+            // creator + sale + the most the pool can be minted must fit the token's uint64 supply
+            uint256(creatorSupply) + saleSupply + (uint256(saleSupply) * liquidityBps) / 10_000 > type(uint64).max ||
             duration < MIN_DURATION ||
             duration > MAX_DURATION
         ) revert BadParams();
@@ -171,7 +192,9 @@ contract GhostLaunch is ZamaMultiChainConfig {
                 bidders: 0,
                 state: State.Open,
                 raised: zero,
-                totalRaised: 0
+                totalRaised: 0,
+                liquidityBps: liquidityBps,
+                pool: GhostPool(address(0))
             })
         );
         emit LaunchCreated(id, msg.sender, address(token), saleSupply, creatorSupply, softCap, walletCap, endsAt);
@@ -256,7 +279,9 @@ contract GhostLaunch is ZamaMultiChainConfig {
         l.token.mint(address(this), l.saleSupply);
         if (l.creatorSupply > 0) l.token.mint(l.creator, l.creatorSupply);
 
-        euint64 proceeds = FHE.asEuint64(total);
+        uint64 toPool = _seedPool(id, l, total);
+
+        euint64 proceeds = FHE.asEuint64(total - toPool);
         FHE.allowTransient(proceeds, address(quote));
         quote.confidentialTransfer(l.creator, proceeds);
 
@@ -298,6 +323,25 @@ contract GhostLaunch is ZamaMultiChainConfig {
     }
 
     // ------------------------------------------------------------------ internals
+
+    /// @dev Opens a Ghost Swap pool (token / quote) seeded with liquidityBps of the raise and enough new tokens to
+    ///      match the launch price, so the first batch trades where the sale ended. The pool's only owner is this
+    ///      contract, which initializes it once and has no way to take liquidity out. Returns the quote amount used.
+    function _seedPool(uint256 id, Launch storage l, uint64 total) private returns (uint64 quoteAmount) {
+        quoteAmount = uint64((uint256(total) * l.liquidityBps) / 10_000);
+        // tokens / quoteAmount == saleSupply / total, rounded down (the pool opens at or a hair above sale price)
+        uint64 tokens = uint64((uint256(l.saleSupply) * quoteAmount) / total);
+        if (quoteAmount == 0 || tokens == 0) return 0;
+
+        GhostPool pool = poolFactory.create(l.token, quote, poolBatchSeconds, address(this));
+        l.pool = pool;
+        l.token.mint(address(pool), tokens);
+        euint64 seed = FHE.asEuint64(quoteAmount);
+        FHE.allowTransient(seed, address(quote));
+        quote.confidentialTransfer(address(pool), seed);
+        pool.initialize(tokens, quoteAmount);
+        emit PoolSeeded(id, address(pool), tokens, quoteAmount);
+    }
 
     function _get(uint256 id) private view returns (Launch storage) {
         if (id >= _launches.length) revert UnknownLaunch();

@@ -1,7 +1,7 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-const typescriptFiles = ['hardhat.config.ts', 'tasks/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts'];
+const typescriptFiles = ['hardhat.config.ts', 'tasks/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts', 'keeper/**/*.ts'];
 
 export default [
   {

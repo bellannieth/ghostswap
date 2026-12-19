@@ -376,6 +376,16 @@ export const ZH: Record<string, string> = {
   'Bidding stays open for': '出价开放时长',
   'Creating costs only gas. The token is minted only if the launch succeeds: tokens for sale go to bidders, creator tokens to you, and the gUSD raised to you.':
     '创建只需支付 gas。只有发行成功才会铸造代币：发售部分归出价者，创建者代币和募集到的 gUSD 归你。',
+  'Pool liquidity must be between 0% and {max}% of the raise.': '资金池流动性须为募集额的 0% 到 {max}%。',
+  'To Ghost Swap pool': '注入 Ghost Swap 资金池',
+  none: '无',
+  'Trading in sealed batches': '已开启密封批次交易',
+  'This launch opened a Ghost Swap pool at the sale price: {tok} {sym} and {usd} gUSD, locked for good. Pool {addr} · spot {p} gUSD · batch #{b}.':
+    '本次发行已按发售价开设 Ghost Swap 资金池：{tok} {sym} 与 {usd} gUSD，永久锁定。资金池 {addr} · 现价 {p} gUSD · 批次 #{b}。',
+  'Ghost Swap pool (% of raise)': 'Ghost Swap 资金池（募集额 %）',
+  '0 to {max}': '0 到 {max}',
+  'On success, that share of the raise and matching new tokens open a Ghost Swap pool at the sale price, so your token trades in sealed batches from the first block. This liquidity is locked: nobody can withdraw it, you included.':
+    '发行成功后，这部分募集额与相应数量的新代币将按发售价开设 Ghost Swap 资金池，让你的代币从第一个区块起就以密封批次交易。这部分流动性被锁定：任何人都无法取出，包括你自己。',
   'Built with {p}': '基于 {p} 构建',
   Modules: '模块',
   'How it will work': '运作方式',

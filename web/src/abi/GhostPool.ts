@@ -16,6 +16,11 @@ export const GhostPoolAbi = [
         "internalType": "uint64",
         "name": "batchSeconds_",
         "type": "uint64"
+      },
+      {
+        "internalType": "address",
+        "name": "owner_",
+        "type": "address"
       }
     ],
     "stateMutability": "nonpayable",
