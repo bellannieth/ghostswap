@@ -4025,3 +4025,55 @@ header.top .pill.acct {
 .sw-gas small {
   color: var(--ink-3);
 }
+
+/* ------------------------------------------------------------------ HTML-in-Canvas
+   Only applies where the browser draws HTML into <canvas content="drawable">.
+   Elsewhere these selectors match nothing and the page is the plain DOM. */
+canvas.hic {
+  display: block;
+  width: 100%;
+}
+canvas.hic > [drawable] {
+  width: 100%;
+  box-sizing: border-box;
+}
+.hic-ledger {
+  cursor: none;
+}
+.hic-ledger .lg-row.you {
+  cursor: none;
+}
+.lg-twin .lg-ct {
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lg-twin:not(.lens) .lg-row.you .lg-val {
+  line-height: 12px;
+}
+.hic-intro .in-line {
+  animation: none;
+}
+.hic-intro {
+  animation: rise 0.7s ease-out both;
+  transition:
+    opacity 0.6s,
+    transform 0.6s;
+}
+.intro.p3 .hic-intro {
+  opacity: 0;
+  transform: scale(0.9);
+}
+@media (hover: none) {
+  .hic-ledger,
+  .hic-ledger .lg-row.you {
+    cursor: pointer;
+  }
+}

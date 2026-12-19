@@ -8,6 +8,7 @@
 import { t } from './i18n';
 import { reduced, revealOnScroll, scramble } from './fx';
 import { TRACKS } from './tracks';
+import { ledgerGlass, shatterLine, type Glass } from './canvasfx';
 
 export type HomeCtx = {
   account: () => string | undefined;
@@ -25,7 +26,8 @@ const pick = <T>(a: readonly T[]) => a[(Math.random() * a.length) | 0];
 const hex = (n: number) => Array.from({ length: n }, () => '0123456789abcdef'[(Math.random() * 16) | 0]).join('');
 const addr = () => `0x${hex(4)}…${hex(4)}`;
 
-type Row = { who: string; buy: boolean; amt: number; px: number; you?: boolean; bot?: boolean };
+/** `ct` is a made-up ciphertext handle, shown by the X-ray lens where the chain would hold one. */
+type Row = { who: string; buy: boolean; amt: number; px: number; ct: string; you?: boolean; bot?: boolean };
 
 export function createHome(ctx: HomeCtx) {
   let root: HTMLElement | undefined;
@@ -35,12 +37,19 @@ export function createHome(ctx: HomeCtx) {
   let streamTimer = 0;
   let heroVisible = true;
   let tick = 0;
+  let glass: Glass | undefined;
 
   const newRow = (): Row => {
     spot += (Math.random() - 0.5) * 1.2;
-    return { who: addr(), buy: Math.random() > 0.5, amt: +(0.2 + Math.random() * 9).toFixed(2), px: +spot.toFixed(1) };
+    return {
+      who: addr(),
+      buy: Math.random() > 0.5,
+      amt: +(0.2 + Math.random() * 9).toFixed(2),
+      px: +spot.toFixed(1),
+      ct: hex(24),
+    };
   };
-  let you: Row = { who: '', buy: true, amt: 2.5, px: 612.4, you: true };
+  let you: Row = { who: '', buy: true, amt: 2.5, px: 612.4, ct: hex(24), you: true };
 
   const fmtRow = (r: Row) => `${r.buy ? t('Buy') : t('Sell')} ${r.amt.toFixed(2)} BNB @ ${r.px.toFixed(1)}`;
 
@@ -63,6 +72,20 @@ export function createHome(ctx: HomeCtx) {
     const ul = root?.querySelector('.lg-rows');
     if (!ul) return;
     ul.innerHTML = rows.map((r, i) => rowHtml(r, fresh && i === 0)).join('');
+    glass?.twin(twinHtml());
+  }
+
+  /** What the chain stores, for the X-ray lens: ciphertext for everyone, plaintext for you. */
+  function twinHtml() {
+    const head = root?.querySelector('.lg-head')?.outerHTML ?? '';
+    const li = rows
+      .map((r) =>
+        r.you
+          ? `<li class="lg-row you"><span class="lg-who mono">${r.who}</span><span class="lg-val ${r.buy ? 'b' : 's'}">${fmtRow(r)}</span><span class="lg-tag">${t('only you can see this')}</span></li>`
+          : `<li class="lg-row"><span class="lg-who mono">${r.who}</span><span class="lg-val lg-ct">0x${r.ct}</span></li>`,
+      )
+      .join('');
+    return `${head}<ul class="lg-rows">${li}</ul>`;
   }
 
   function push() {
@@ -88,6 +111,8 @@ export function createHome(ctx: HomeCtx) {
   }
 
   function setMode(m: 'public' | 'ghost') {
+    const was = mode;
+    if (was !== m) glass?.before();
     mode = m;
     if (!root) return;
     if (m === 'ghost') rows = rows.filter((r) => !r.bot);
@@ -104,6 +129,7 @@ export function createHome(ctx: HomeCtx) {
         ? t('Anyone can read every order. Bots jump ahead of the big ones.')
         : t('Others see that you traded, not how much. Tap your row to see it.');
     drawLedger();
+    if (was !== m) glass?.switched(m);
   }
 
   function setLens(on: boolean) {
@@ -185,7 +211,7 @@ export function createHome(ctx: HomeCtx) {
   // ------------------------------------------------------------------ build
 
   function build() {
-    you = { who: t('you'), buy: true, amt: 2.5, px: 612.4, you: true };
+    you = { who: t('you'), buy: true, amt: 2.5, px: 612.4, ct: hex(24), you: true };
     rows = Array.from({ length: 4 }, newRow);
     rows.splice(2, 0, you);
     mode = 'public';
@@ -227,6 +253,14 @@ export function createHome(ctx: HomeCtx) {
     return el;
   }
 
+  /** Needs the node in the document (it measures), so it runs after the first mount. */
+  function enhance() {
+    const lg = root?.querySelector<HTMLElement>('.ledger');
+    if (!lg || glass) return;
+    glass = ledgerGlass(lg, () => mode);
+    glass?.twin(twinHtml());
+  }
+
   let observers: IntersectionObserver[] = [];
   function watch() {
     observers.forEach((o) => o.disconnect());
@@ -247,6 +281,8 @@ export function createHome(ctx: HomeCtx) {
       if (first) build();
       slot.replaceWith(root!);
       if (first) {
+        glass = undefined;
+        enhance();
         watch();
         stream();
         revealOnScroll(root!);
@@ -259,6 +295,7 @@ export function createHome(ctx: HomeCtx) {
       clearInterval(streamTimer);
       observers.forEach((o) => o.disconnect());
       root = undefined;
+      glass = undefined;
     },
   };
 }
@@ -299,11 +336,14 @@ export function intro() {
   el.querySelector('.in-go')!.addEventListener('click', close);
   el.querySelector<HTMLButtonElement>('.in-skip')!.focus();
   const ln = el.querySelector<HTMLElement>('.in-line')!;
+  // Where the browser can draw HTML into a canvas, the line's real pixels shatter into the seal.
+  const shatter = shatterLine(ln);
   timers.push(
     window.setTimeout(() => {
-      el.classList.add('p2');
       const seal = Array.from(line, (c) => (c === ' ' ? ' ' : '▚▞▙▟▛▜'[(Math.random() * 6) | 0])).join('');
-      scramble(ln, seal, 800);
+      const shattered = shatter?.seal(seal);
+      el.classList.add('p2');
+      if (!shattered) scramble(ln, seal, 800);
     }, 1400),
     window.setTimeout(() => el.classList.add('p3'), 2900),
     window.setTimeout(close, 7000),
