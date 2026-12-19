@@ -592,11 +592,18 @@ header.top {
 .toasts {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: 72px;
   display: grid;
   gap: 8px;
   z-index: 50;
   max-width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .toasts {
+    bottom: 16px;
+  }
 }
 .toast {
   background: #1a1a1a;
@@ -4091,11 +4098,12 @@ canvas.hic > [drawable] {
 }
 
 /* ------------------------------------------------------------------ network note
-   Which network the page runs on, floating at the left, a little above the middle (toasts use bottom-right). */
+   Which network the page runs on, floating bottom-left (toasts use bottom-right). Both sit 72px up so they stay
+   readable when the bottom of the window is covered (a taskbar or a browser bar). */
 .net-note {
   position: fixed;
   left: 16px;
-  top: calc(50% - 60px);
+  bottom: 72px;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -4147,15 +4155,13 @@ canvas.hic > [drawable] {
   outline: 2px solid var(--focus);
 }
 @media (max-width: 640px) {
-  /* on phones the middle of the screen is the form, so it sits at the bottom */
   .net-note {
     left: 12px;
-    top: auto;
     bottom: 12px;
     max-width: calc(100vw - 24px);
   }
   body:has(.net-note) .toasts {
-    bottom: 84px;
+    bottom: 100px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
