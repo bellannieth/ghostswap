@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IPortalTypes} from "../flap/IPortal.sol";
 import {Distribution, DistributionTarget} from "../flap/Distribution.sol";
 import {IStrategy} from "../flap/IStrategy.sol";
-import {ILauncherFactory} from "../flap/ILauncher.sol";
+import {ILauncherFactory, LauncherRecord} from "../flap/ILauncher.sol";
 
 /// @notice Plain ERC-20 standing in for Flap's tax token in local tests.
 contract MockFlapToken {
@@ -72,6 +72,14 @@ contract MockFlapPortal {
 
     function setLauncherFactoryMultiplier(address factory, uint16, bool enabled) external {
         factoryEnabled[factory] = enabled;
+    }
+
+    function getLauncher(address launcher) external view returns (LauncherRecord memory) {
+        return LauncherRecord(launcherFactory[launcher]);
+    }
+
+    function launcherFactoryMultiplier(address factory) external view returns (bool enabled, uint16 multiplierBps) {
+        return (factoryEnabled[factory], 10000);
     }
 
     function setMinPoolQuote(uint256 v) external {

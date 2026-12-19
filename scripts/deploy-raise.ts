@@ -1,11 +1,13 @@
-// Adds Ghost Raise to an existing deployment: GhostBNB (confidential wrapped BNB) and the GhostRaiseFactory that
-// Flap's Pool Launch Portal calls. Reads and updates web/public/deployments/<chainId>.json.
+// Adds Ghost Raise to an existing deployment: GhostBNB (confidential wrapped BNB), GhostRaiseVenue (the sealed Ghost
+// Swap market a raise falls back to) and the GhostRaiseFactory that Flap's Pool Launch Portal calls. Reads and updates
+// web/public/deployments/<chainId>.json.
 //
 //   npx hardhat run scripts/deploy-raise.ts --network bscTestnet
 //   npx hardhat run scripts/deploy-raise.ts --network localhost   (deploys a mock Portal and enables the factory)
+//   NO_FLAP=1 npx hardhat run scripts/deploy-raise.ts --network localhost   (mock Portal left off: the Ghost Swap path)
 //
-// On BSC Testnet the factory only works once Flap enables it on the Portal (setLauncherFactoryMultiplier).
-// Send Flap the factory address printed below.
+// Raises work end to end at once: until Flap enables the factory on its Portal (setLauncherFactoryMultiplier), the app
+// creates them with factory.createRaise and they launch on Ghost Swap. Send Flap the factory address printed below.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { network } from 'hardhat';
@@ -38,10 +40,20 @@ if (chainId === 31337) {
 
 const gwbnb = await viem.deployContract('GhostBNB');
 console.log('GhostBNB', gwbnb.address);
-const factory = await viem.deployContract('GhostRaiseFactory', [portal, guardian, gwbnb.address]);
+let poolFactory = dep.poolFactory as Hex | undefined;
+if (!poolFactory) {
+  poolFactory = (await viem.deployContract('GhostPoolFactory')).address;
+  console.log('GhostPoolFactory', poolFactory);
+  dep.poolFactory = poolFactory;
+}
+const venue = await viem.deployContract('GhostRaiseVenue', [poolFactory]);
+console.log('GhostRaiseVenue', venue.address);
+const factory = await viem.deployContract('GhostRaiseFactory', [portal, guardian, gwbnb.address, venue.address]);
 console.log('GhostRaiseFactory', factory.address);
 
-if (chainId === 31337) {
+if (chainId === 31337 && process.env.NO_FLAP) {
+  console.log('Left the factory off on the mock Portal: raises launch on Ghost Swap');
+} else if (chainId === 31337) {
   const mock = await viem.getContractAt('MockFlapPortal', portal);
   await publicClient.waitForTransactionReceipt({
     hash: await mock.write.setLauncherFactoryMultiplier([factory.address, 10000, true]),
@@ -52,6 +64,7 @@ if (chainId === 31337) {
 }
 
 dep.gwbnb = gwbnb.address;
+dep.raiseVenue = venue.address;
 dep.raiseFactory = factory.address;
 dep.flapPortal = portal;
 dep.flapTokenImpl = FLAP_TOKEN_IMPL;

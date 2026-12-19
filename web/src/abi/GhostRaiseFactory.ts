@@ -16,10 +16,20 @@ export const GhostRaiseFactoryAbi = [
         "internalType": "contract GhostBNB",
         "name": "gbnb_",
         "type": "address"
+      },
+      {
+        "internalType": "contract GhostRaiseVenue",
+        "name": "venue_",
+        "type": "address"
       }
     ],
     "stateMutability": "nonpayable",
     "type": "constructor"
+  },
+  {
+    "inputs": [],
+    "name": "DeployFailed",
+    "type": "error"
   },
   {
     "inputs": [],
@@ -79,16 +89,22 @@ export const GhostRaiseFactoryAbi = [
     "type": "event"
   },
   {
-    "inputs": [],
-    "name": "deployer",
+    "inputs": [
+      {
+        "internalType": "bytes",
+        "name": "data",
+        "type": "bytes"
+      }
+    ],
+    "name": "createRaise",
     "outputs": [
       {
-        "internalType": "contract GhostRaiseDeployer",
-        "name": "",
+        "internalType": "address",
+        "name": "launcher",
         "type": "address"
       }
     ],
-    "stateMutability": "view",
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -220,6 +236,25 @@ export const GhostRaiseFactoryAbi = [
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "raiseCode",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "raiseCount",
     "outputs": [
@@ -261,6 +296,19 @@ export const GhostRaiseFactoryAbi = [
     ],
     "name": "upgradeVaultImplementation",
     "outputs": [],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "venue",
+    "outputs": [
+      {
+        "internalType": "contract GhostRaiseVenue",
+        "name": "",
+        "type": "address"
+      }
+    ],
     "stateMutability": "view",
     "type": "function"
   }

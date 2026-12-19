@@ -13,6 +13,11 @@ export const GhostRaiseAbi = [
         "type": "address"
       },
       {
+        "internalType": "contract GhostRaiseVenue",
+        "name": "venue_",
+        "type": "address"
+      },
+      {
         "internalType": "address",
         "name": "creator_",
         "type": "address"
@@ -390,17 +395,17 @@ export const GhostRaiseAbi = [
     "type": "event"
   },
   {
-    "inputs": [],
-    "name": "BUY_TAX_BPS",
-    "outputs": [
+    "anonymous": false,
+    "inputs": [
       {
-        "internalType": "uint16",
-        "name": "",
-        "type": "uint16"
+        "indexed": true,
+        "internalType": "address",
+        "name": "contributor",
+        "type": "address"
       }
     ],
-    "stateMutability": "view",
-    "type": "function"
+    "name": "SealedClaim",
+    "type": "event"
   },
   {
     "inputs": [],
@@ -469,12 +474,12 @@ export const GhostRaiseAbi = [
   },
   {
     "inputs": [],
-    "name": "SELL_TAX_BPS",
+    "name": "POOL_BATCH_SECONDS",
     "outputs": [
       {
-        "internalType": "uint16",
+        "internalType": "uint64",
         "name": "",
-        "type": "uint16"
+        "type": "uint64"
       }
     ],
     "stateMutability": "view",
@@ -504,13 +509,6 @@ export const GhostRaiseAbi = [
       }
     ],
     "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "abandon",
-    "outputs": [],
-    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -568,6 +566,19 @@ export const GhostRaiseAbi = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "who",
+        "type": "address"
+      }
+    ],
+    "name": "claimSealed",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -761,6 +772,19 @@ export const GhostRaiseAbi = [
   },
   {
     "inputs": [],
+    "name": "flapReady",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "enabled",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "fundedAt",
     "outputs": [
       {
@@ -906,6 +930,13 @@ export const GhostRaiseAbi = [
   },
   {
     "inputs": [],
+    "name": "launchOnGhostSwap",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "launchSalt",
     "outputs": [
       {
@@ -938,6 +969,19 @@ export const GhostRaiseAbi = [
         "internalType": "string",
         "name": "",
         "type": "string"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "onGhostSwap",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
       }
     ],
     "stateMutability": "view",
@@ -1086,6 +1130,25 @@ export const GhostRaiseAbi = [
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "contributor",
+        "type": "address"
+      }
+    ],
+    "name": "sealedClaimed",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "softCap",
     "outputs": [
@@ -1188,6 +1251,16 @@ export const GhostRaiseAbi = [
             "type": "address"
           },
           {
+            "internalType": "address",
+            "name": "pool",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "onGhostSwap",
+            "type": "bool"
+          },
+          {
             "internalType": "euint64",
             "name": "raised",
             "type": "bytes32"
@@ -1235,6 +1308,32 @@ export const GhostRaiseAbi = [
         "internalType": "uint64",
         "name": "",
         "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "venue",
+    "outputs": [
+      {
+        "internalType": "contract GhostRaiseVenue",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "viaFlap",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
       }
     ],
     "stateMutability": "view",

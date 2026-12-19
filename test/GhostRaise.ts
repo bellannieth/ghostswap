@@ -65,10 +65,13 @@ void describe('Ghost Raise', async function () {
   async function deploy(over: Partial<Config> = {}) {
     const gbnb = await viem.deployContract('GhostBNB');
     const portal = await viem.deployContract('MockFlapPortal');
+    const poolFactory = await viem.deployContract('GhostPoolFactory');
+    const venue = await viem.deployContract('GhostRaiseVenue', [poolFactory.address]);
     const factory = await viem.deployContract('GhostRaiseFactory', [
       portal.address,
       dave.account.address,
       gbnb.address,
+      venue.address,
     ]);
     await portal.write.setLauncherFactoryMultiplier([factory.address, 10000, true]);
     const raise = await newRaise(portal, factory.address, config(over));
@@ -239,30 +242,104 @@ void describe('Ghost Raise', async function () {
     assert.equal(await gbnbBalance(gbnb, alice.account.address), 10n * BNB);
   });
 
-  void it('if Flap refuses the launch, the raise can be abandoned and refunded after the window', async function () {
+  async function tokenBalance(token: Hex, who: Hex) {
+    const t = await viem.getContractAt('GhostToken', token);
+    const h = await t.read.confidentialBalanceOf([who]);
+    return fhevm.helpers.decryptUint64({ euint64: h, contractAddress: token, userAddress: who });
+  }
+
+  /** Checks the Ghost Swap fallback: pool reserves, the creator's share and fully encrypted claims. */
+  async function checkGhostSwap(raise: Raise, paid: [(typeof wallets)[number], bigint][], total: bigint) {
+    assert.equal(await raise.read.state(), 3);
+    assert.equal(await raise.read.onGhostSwap(), true);
+    const token = await raise.read.token();
+    const pool = await viem.getContractAt('GhostPool', await raise.read.pool());
+    const poolUnits = TOTAL_SUPPLY / 2n / TOKEN_UNIT;
+    assert.equal(await pool.read.reserve0(), poolUnits);
+    assert.equal(await pool.read.reserve1(), total);
+    assert.equal(await tokenBalance(token, creator.account.address), (TOTAL_SUPPLY * 500n) / 10000n / TOKEN_UNIT);
+    const reserve = await raise.read.reserveUnits();
+    for (const [w, c] of paid) {
+      // Paid as an encrypted transfer: nothing about the amount is public.
+      await raise.write.claimSealed([w.account.address]);
+      assert.equal(await tokenBalance(token, w.account.address), (c * reserve) / total);
+    }
+    // A second claim is refused and pays nothing more.
+    assert.equal(await raise.read.sealedClaimed([paid[0][0].account.address]), true);
+    await assert.rejects(raise.write.claimSealed([paid[0][0].account.address]), /AlreadyDone/);
+    assert.equal(await tokenBalance(token, paid[0][0].account.address), (paid[0][1] * reserve) / total);
+    const r = await viem.getContractAt('GhostRaise', raise.address, { client: { wallet: paid[0][0] } });
+    await assert.rejects(r.write.requestClaim([1n]), /WrongState/);
+  }
+
+  void it('if Flap refuses the launch, the raise opens a sealed Ghost Swap market after the window', async function () {
     const { gbnb, portal, raise } = await deploy();
     await portal.write.setMinPoolQuote([parseEther('100')]); // stands in for Flap's USD creation floor
-    await contribute(raise, alice, 2n * BNB);
+    await contribute(raise, alice, 1n * BNB);
     await contribute(raise, bob, 2n * BNB);
-    await contribute(raise, carol, 2n * BNB);
+    await contribute(raise, carol, 3n * BNB);
     await closeAndFinalize(raise);
+    assert.equal(await raise.read.flapReady(), true);
     const proof = await launchProof(gbnb, raise);
     await assert.rejects(
       raise.write.launch([proof.abiEncodedCleartexts, proof.decryptionProof]),
       /LaunchLiquidityTooLow/,
     );
-    await assert.rejects(raise.write.abandon(), /WindowOpen/);
+    await assert.rejects(raise.write.launchOnGhostSwap(), /WindowOpen/);
 
-    await networkHelpers.time.increase(3 * 86400 + 1);
-    await raise.write.abandon();
-    assert.equal(await raise.read.state(), 4);
-    await raise.write.refundMany([[alice.account.address, bob.account.address, carol.account.address]]);
-    for (const w of [alice, bob, carol]) assert.equal(await gbnbBalance(gbnb, w.account.address), 10n * BNB);
-    // The cancelled unwrap cannot be paid out afterwards.
+    await networkHelpers.time.increase(86400 + 1);
+    await raise.write.launchOnGhostSwap();
+    await checkGhostSwap(
+      raise,
+      [
+        [alice, 1n * BNB],
+        [bob, 2n * BNB],
+        [carol, 3n * BNB],
+      ],
+      6n * BNB,
+    );
+    // The cancelled unwrap cannot be paid out afterwards, and Flap can no longer be tried.
     const g = await viem.getContractAt('GhostBNB', gbnb.address);
     await assert.rejects(
       g.write.finishWithdraw([await raise.read.withdrawId(), proof.abiEncodedCleartexts, proof.decryptionProof]),
       /AlreadyDone/,
+    );
+    await assert.rejects(raise.write.launch([proof.abiEncodedCleartexts, proof.decryptionProof]), /WrongState/);
+  });
+
+  void it('works end to end without Flap: a raise created directly launches on Ghost Swap at once', async function () {
+    const { gbnb, factory } = await deploy();
+    const f = await viem.getContractAt('GhostRaiseFactory', factory.address, { client: { wallet: creator } });
+    const data = encodeAbiParameters(RAISE_CONFIG, [config()]);
+    const { result } = await publicClient.simulateContract({
+      address: factory.address,
+      abi: f.abi,
+      functionName: 'createRaise',
+      args: [data],
+      account: creator.account,
+    });
+    await f.write.createRaise([data]);
+    const raise = await viem.getContractAt('GhostRaise', result);
+    assert.equal(await raise.read.viaFlap(), false);
+    assert.equal((await raise.read.creator()).toLowerCase(), creator.account.address.toLowerCase());
+    for (const w of [alice, bob, carol]) {
+      const g = await viem.getContractAt('GhostBNB', gbnb.address, { client: { wallet: w } });
+      await g.write.setOperator([raise.address, 2 ** 40]);
+    }
+    await contribute(raise, alice, 1n * BNB);
+    await contribute(raise, bob, 3n * BNB);
+    await contribute(raise, carol, 9n * BNB); // capped at 4
+    await closeAndFinalize(raise);
+    assert.equal(await raise.read.flapReady(), false);
+    await raise.write.launchOnGhostSwap(); // no waiting: Flap is not an option for this raise
+    await checkGhostSwap(
+      raise,
+      [
+        [alice, 1n * BNB],
+        [bob, 3n * BNB],
+        [carol, 4n * BNB],
+      ],
+      8n * BNB,
     );
   });
 
@@ -300,9 +377,13 @@ void describe('Ghost Raise', async function () {
     await assert.rejects(f.read.upgradeVaultImplementation([alice.account.address]), /NotGuardian/);
     assert.equal(await f.read.factorySpecVersion(), 'lf-v1');
     assert.equal(await f.read.raiseCount(), 1n);
-    // GhostRaise's creation code lives in the deployer, which must stay deployable on BNB Chain.
-    const code = await publicClient.getCode({ address: await f.read.deployer() });
-    assert.ok(code && (code.length - 2) / 2 <= 24576);
+    // GhostRaise's creation code is stored in data contracts, each of which must fit the 24 KB code limit.
+    for (const i of [0n, 1n]) {
+      const code = await publicClient.getCode({ address: await f.read.raiseCode([i]) });
+      assert.ok(code && (code.length - 2) / 2 <= 24576);
+    }
+    const own = await publicClient.getCode({ address: factory.address });
+    assert.ok(own && (own.length - 2) / 2 <= 24576);
     assert.equal((await f.read.launcherDataSchema()).fields.length, 9);
 
     for (const bad of [
@@ -314,6 +395,11 @@ void describe('Ghost Raise', async function () {
     ]) {
       await assert.rejects(newRaise(portal, factory.address, config(bad)));
     }
+    // Created directly, GhostRaise's own error comes through the factory.
+    await assert.rejects(
+      f.write.createRaise([encodeAbiParameters(RAISE_CONFIG, [config({ salt: `0x${'0'.repeat(64)}` })])]),
+      /BadParams/,
+    );
     // A factory Flap has not enabled cannot create raises.
     await portal.write.setLauncherFactoryMultiplier([factory.address, 10000, false]);
     await assert.rejects(newRaise(portal, factory.address, config()), /LauncherFactoryNotEnabled/);

@@ -5,34 +5,28 @@ import {LauncherFactoryBase} from "./flap/LauncherFactoryBase.sol";
 import {LauncherDataSchema, FieldDescriptor} from "./flap/IVaultSchemas.sol";
 import {GhostBNB} from "./GhostBNB.sol";
 import {GhostRaise, RaiseConfig} from "./GhostRaise.sol";
-
-/// @notice Holds GhostRaise's creation code, so the factory stays under the 24 KB code size limit.
-contract GhostRaiseDeployer {
-    address public immutable factory = msg.sender;
-
-    error NotFactory();
-
-    function deploy(address hub, GhostBNB gbnb, address creator, RaiseConfig calldata c) external payable returns (address) {
-        if (msg.sender != factory) revert NotFactory();
-        return address(new GhostRaise{value: msg.value}(hub, gbnb, creator, c));
-    }
-}
+import {GhostRaiseVenue} from "./GhostRaiseVenue.sol";
 
 /// @title GhostRaiseFactory
 /// @notice Flap Pool Launch Launcher factory for Ghost Raise. Creators never call it directly:
 ///
 ///           Portal.newLauncher{value: SALT_LOCK_FEE}(factory, abi.encode(RaiseConfig))
 ///             -> factory.newLauncher(creator, data)            (Portal only)
-///             -> deployer: new GhostRaise{value: fee}(hub, gbnb, creator, config)   (locks the salt itself)
+///             -> CREATE GhostRaise{value: fee}(hub, gbnb, venue, creator, config)   (locks the salt itself)
 ///
 ///         Launchers are immutable (no beacon), so `upgradeVaultImplementation` always reverts. Flap must enable this
 ///         factory on the Portal (`setLauncherFactoryMultiplier`) before its Launchers can launch while creation is
 ///         paused.
+///
+///         GhostRaise's creation code is too large to sit inside this factory's code (24 KB limit), so the constructor
+///         stores it as the code of two data contracts, `raiseCode`, and `_newLauncher` copies it from there.
 contract GhostRaiseFactory is LauncherFactoryBase {
     address public immutable hub;
     address public immutable guardian;
     GhostBNB public immutable gbnb;
-    GhostRaiseDeployer public immutable deployer;
+    /// @notice Data contracts whose code is 0x00 followed by a piece of GhostRaise's creation code, in order.
+    address[] public raiseCode;
+    GhostRaiseVenue public immutable venue;
     /// @notice Every raise this factory created, oldest first.
     address[] public raises;
 
@@ -40,13 +34,18 @@ contract GhostRaiseFactory is LauncherFactoryBase {
 
     error ZeroAddress();
     error ImmutableLaunchers();
+    error DeployFailed();
 
-    constructor(address hub_, address guardian_, GhostBNB gbnb_) {
+    constructor(address hub_, address guardian_, GhostBNB gbnb_, GhostRaiseVenue venue_) {
         if (hub_ == address(0) || guardian_ == address(0) || address(gbnb_) == address(0)) revert ZeroAddress();
         hub = hub_;
         guardian = guardian_;
         gbnb = gbnb_;
-        deployer = new GhostRaiseDeployer();
+        venue = venue_;
+        bytes memory all = type(GhostRaise).creationCode;
+        uint256 half = all.length / 2;
+        raiseCode.push(_store(all, 0, half));
+        raiseCode.push(_store(all, half, all.length));
     }
 
     function _getHub() internal view override returns (address) {
@@ -57,11 +56,58 @@ contract GhostRaiseFactory is LauncherFactoryBase {
         return guardian;
     }
 
+    /// @notice Create a raise without Flap's Portal, for while Flap has not enabled this factory. Such a raise works
+    ///         the same way but can only launch on the Ghost Swap fallback. Send no value.
+    function createRaise(bytes calldata data) external returns (address launcher) {
+        launcher = _create(msg.sender, data);
+    }
+
     function _newLauncher(address creator, bytes calldata data) internal override returns (address launcher) {
+        if (msg.value == 0) revert DeployFailed(); // through the Portal, the salt-lock fee is required
+        launcher = _create(creator, data);
+    }
+
+    function _create(address creator, bytes calldata data) private returns (address launcher) {
         RaiseConfig memory c = abi.decode(data, (RaiseConfig));
-        launcher = deployer.deploy{value: msg.value}(hub, gbnb, creator, c);
+        bytes memory args = abi.encode(hub, gbnb, venue, creator, c);
+        address a = raiseCode[0];
+        address b = raiseCode[1];
+        uint256 na = a.code.length - 1;
+        uint256 nb = b.code.length - 1;
+        bytes memory init = new bytes(na + nb + args.length);
+        assembly ("memory-safe") {
+            extcodecopy(a, add(init, 32), 1, na)
+            extcodecopy(b, add(add(init, 32), na), 1, nb)
+        }
+        assembly ("memory-safe") {
+            mcopy(add(add(init, 32), add(na, nb)), add(args, 32), mload(args))
+        }
+        uint256 value = msg.value;
+        assembly ("memory-safe") {
+            launcher := create(value, add(init, 32), mload(init))
+            if iszero(launcher) {
+                // pass on GhostRaise's own error (BadParams, ...)
+                returndatacopy(0, 0, returndatasize())
+                revert(0, returndatasize())
+            }
+        }
         raises.push(launcher);
         emit GhostRaiseCreated(launcher, creator, c.salt);
+    }
+
+    /// @dev Deploys a contract whose code is 0x00 followed by `all[from:to]`.
+    function _store(bytes memory all, uint256 from, uint256 to) private returns (address code) {
+        uint256 len = to - from + 1; // code length, with the leading 0x00
+        bytes memory init = new bytes(len + 10);
+        // PUSH2 len, DUP1, PUSH1 10, RETURNDATASIZE, CODECOPY, RETURNDATASIZE, RETURN: returns the rest as code.
+        bytes11 head = bytes11(abi.encodePacked(hex"61", uint16(len), hex"80600a3d393df300"));
+        assembly ("memory-safe") {
+            let p := add(init, 32)
+            mstore(p, head)
+            mcopy(add(p, 11), add(add(all, 32), from), sub(len, 1))
+            code := create(0, p, mload(init))
+        }
+        if (code == address(0)) revert DeployFailed();
     }
 
     function raiseCount() external view returns (uint256) {

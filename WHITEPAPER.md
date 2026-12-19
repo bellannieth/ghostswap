@@ -260,62 +260,81 @@ No Ghost Agent contract or server sits in between.
 Flap's Pool Launch lets a project raise its own starting liquidity before a token trades: a "Launcher" contract
 collects contributions, then calls Flap's Portal, which creates the token and seeds its pool in one transaction. In a
 public raise every contribution is visible as it happens, so whales can be watched and copied, and the last
-contributors can size their entry against everyone else's.
+contributors can size their entry against everyone else's. Encryption removes that: nobody, not even the raise,
+learns a contribution or an allocation, yet the contract still caps each wallet, sums the total and splits the supply.
 
 ### 6.2 Mechanism
 
-Ghost Raise applies Ghost Launch's sealed-bid rules to a Flap Launcher. Three contracts work together:
+Ghost Raise applies Ghost Launch's sealed-bid rules to a Flap Launcher. Four contracts work together:
 
 - **`GhostBNB.sol`**: confidential wrapped BNB (gwBNB). Wrapping native tBNB is public, but it is one shared pool, so a
   deposit says nothing about which raise it is for or how much goes in. Balances and transfers are encrypted.
   Unwrapping is two steps: request an amount, then finish with a KMS proof that the encrypted balance covered it.
 - **`GhostRaiseFactory.sol`**: a Flap Launcher factory, built on Flap's `LauncherFactoryBase` (copied in
   `contracts/flap/`). Creators call Flap's Portal, `newLauncher(factory, abi.encode(RaiseConfig))`, and the factory
-  deploys one `GhostRaise` per raise.
+  deploys one `GhostRaise` per raise. While Flap has not enabled the factory, the app calls `createRaise` on the factory
+  directly instead; such a raise works the same way and launches on Ghost Swap.
 - **`GhostRaise.sol`**: the Launcher.
+- **`GhostRaiseVenue.sol`**: opens the Ghost Swap fallback market (a confidential token and a sealed-batch `GhostPool`).
 
 1. **Create.** The creator picks a name, symbol, soft cap, wallet cap, duration, the share of supply that goes into the
-   pool, and an optional public creator share. The page mines a salt so the token address ends in `7777`, as Flap
-   requires, and the Launcher locks it on the Portal.
+   pool, and an optional public creator share. Through Flap, the page mines a salt so the token address ends in `7777`,
+   as Flap requires, and the Launcher locks it on the Portal.
 2. **Sealed contributions.** Contributors move encrypted gwBNB amounts into the raise. Each wallet's total is capped
    under encryption and the excess is refunded at once, always, so a capped contribution looks like any other.
 3. **One public number.** After the deadline anyone can close the raise. With fewer than 3 contributors it fails and
    nothing is decrypted. Otherwise only the total is made publicly decryptable and `finalize` checks the KMS proof.
-4. **Hand-off to Flap.** Over the soft cap, the raise asks GhostBNB to unwrap exactly the total. `launch` finishes that
-   unwrap with its proof and, in the same transaction, calls `Portal.launchTaxTokenV2` with the whole raise as the
-   pool's BNB side and `poolBps` of a 1,000,000,000 supply as its token side. Flap burns the LP. The rest of the supply
-   comes back to the raise through Flap's distribution callback, minus the creator's public share.
+4. **Launch.** Over the soft cap, one of two things happens:
+   - **On Flap**, when Flap has enabled the factory: the raise asks GhostBNB to unwrap exactly the total. `launch`
+     finishes that unwrap with its proof and, in the same transaction, calls `Portal.launchTaxTokenV2` with the whole
+     raise as the pool's BNB side and `poolBps` of a 1,000,000,000 supply as its token side. Flap burns the LP. The
+     rest of the supply comes back to the raise through Flap's distribution callback, minus the creator's public share.
+   - **On Ghost Swap**, when Flap has not enabled the factory, or has not accepted the launch within a day of the total
+     being known (for example, a raise below Flap's creation floor): anyone calls `launchOnGhostSwap`. The pending
+     unwrap is cancelled, so the total never leaves encryption. The venue creates a confidential token and a
+     sealed-batch Ghost Swap pool; the raise moves the whole total in gwBNB and `poolBps` of the supply into it, at the
+     same opening price Flap would have used. The pool has no owner who can withdraw the liquidity.
 5. **Encrypted allocations.** Each contributor's share, `contribution × contributors' supply ÷ total`, is computed under
-   encryption. Flap's token is a plain ERC-20, so taking tokens out is public: a contributor requests an amount, the
-   contract checks it against the encrypted allocation, and pays it once the check is decrypted. Contributors can take
-   their tokens in several parts, so the exact allocation never has to appear in one transfer.
-6. **Refunds.** Below the soft cap, with too few contributors, or if Flap does not accept the launch within 3 days of
-   the total being known, every contributor is refunded in encrypted gwBNB.
+   encryption.
+   - On Ghost Swap, `claimSealed` pays the whole allocation as an encrypted token transfer. Nothing is decrypted at
+     any point, so the allocation, and with it the contribution, stay hidden for good.
+   - Flap's token is a plain ERC-20, so taking tokens out is public: a contributor requests an amount, the contract
+     checks it against the encrypted allocation, and pays it once the check is decrypted. Contributors can take their
+     tokens in several parts, so the exact allocation never has to appear in one transfer.
+6. **Refunds.** Below the soft cap or with too few contributors, every contributor is refunded in encrypted gwBNB.
 
 ### 6.3 What stays private
 
-| Value                                  | Who can see it                                               |
-| -------------------------------------- | ------------------------------------------------------------ |
-| Each contribution                      | Only the contributor                                         |
-| Whether a contribution hit the cap     | Only the contributor                                         |
-| Each token allocation                  | Only the contributor, until they take tokens out             |
-| Total raised, pool size, opening price | Everyone, once the raise has closed, with a KMS-signed proof |
-| Who contributed, and how many wallets  | Everyone                                                     |
-| Wraps, unwraps and token claims        | Everyone: these amounts are public                           |
+| Value                                   | Who can see it                                               |
+| --------------------------------------- | ------------------------------------------------------------ |
+| Each contribution                       | Only the contributor                                         |
+| Whether a contribution hit the cap      | Only the contributor                                         |
+| Each token allocation                   | Only the contributor (on Flap: until they take tokens out)   |
+| Token balances after a Ghost Swap raise | Only the holder                                              |
+| Total raised, pool size, opening price  | Everyone, once the raise has closed, with a KMS-signed proof |
+| Who contributed, and how many wallets   | Everyone                                                     |
+| Wraps, unwraps and Flap token claims    | Everyone: these amounts are public                           |
+
+Who can decrypt: each encrypted value carries an access list in Zama's ACL. A contribution and an allocation are
+readable by the contributor alone (through a signed user-decryption request) and usable by the raise contract only as
+ciphertext. The only value ever made publicly decryptable is the total, and only after the deadline. No key held by
+the creator, the app or Ghost Agent can read the rest; decryption needs Zama's threshold KMS, which only answers for
+handles the ACL allows.
 
 ### 6.4 Threat model and limits
 
 - **Flap must enable the factory.** On BNB Chain and BNB Testnet, Flap's Portal only lets Launchers from a factory it
-  has reviewed and enabled launch tokens. Until Flap enables `GhostRaiseFactory`, a raise can collect and close but its
-  launch is refused, and it ends in refunds after the 3-day window.
+  has reviewed and enabled create or launch tokens. Until Flap enables `GhostRaiseFactory`, raises are created directly
+  and launch on Ghost Swap.
 - **Creation floor.** Flap refuses a pool worth less than about $750 × supply ÷ pool tokens (about $1,500 at 50% in the
-  pool), priced with Flap's own quote price. A raise below that cannot launch.
+  pool), priced with Flap's own quote price. A raise below that launches on Ghost Swap after the one-day window.
 - **Wrapping is a hint.** A wallet that wraps exactly 0.4 tBNB and then contributes suggests its contribution. Wrap
   ahead of time, or more than you give.
-- **Claims are public.** Taking out all tokens at once reveals the allocation, and with it the contribution.
+- **Flap claims are public.** Taking out all tokens at once reveals the allocation, and with it the contribution.
+  Ghost Swap claims do not have this problem.
 - **Small anonymity sets and Sybils**, as in Ghost Launch.
-- **Tested against a mock Portal.** `test/GhostRaise.ts` runs the whole flow against `MockFlapPortal`, which enforces
-  the Portal rules Ghost Raise depends on. It has not run against Flap's live Portal.
+- **Tested against a mock Portal.** `test/GhostRaise.ts` runs both launch paths against `MockFlapPortal`, which
+  enforces the Portal rules Ghost Raise depends on. The Flap path has not run against Flap's live Portal.
 
 ## 7. Ghost Route: the app's traffic through the Nym mixnet
 

@@ -4,11 +4,13 @@ pragma solidity ^0.8.24;
 import {FHE, euint64, euint128, ebool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {GhostBNB} from "./GhostBNB.sol";
+import {GhostToken} from "./GhostToken.sol";
+import {GhostPool} from "./GhostPool.sol";
+import {GhostRaiseVenue} from "./GhostRaiseVenue.sol";
 import {IPortal, IPortalTypes} from "./flap/IPortal.sol";
 import {Distribution, DistributionTarget} from "./flap/Distribution.sol";
 import {IStrategy} from "./flap/IStrategy.sol";
 import {ILauncherDescription} from "./flap/ILauncher.sol";
-import {LaunchExtensionHelper} from "./flap/LaunchExtensionHelper.sol";
 
 interface IERC20Min {
     function transfer(address to, uint256 amount) external returns (bool);
@@ -52,11 +54,15 @@ struct RaiseConfig {
 ///         contribution * reserve / total, is computed and kept ENCRYPTED. Contributors take tokens out in amounts
 ///         they choose (`requestClaim` / `finishClaim`), so the exact allocation never has to be revealed at once.
 ///
-///         If the launch cannot run (Flap has not enabled the factory, or the pool is below Flap's creation floor),
-///         anyone can `abandon` the raise after LAUNCH_WINDOW and everyone is refunded.
+///         The fallback: if Flap has not enabled this raise's factory, or has still not accepted the launch
+///         LAUNCH_WINDOW after the total was known (for example below its creation floor), anyone can call
+///         `launchOnGhostSwap`. The raise then opens a sealed-batch Ghost Swap market instead: a confidential
+///         GhostToken paired with the whole raise in gwBNB, at the same opening price. On that path every
+///         allocation is paid as an encrypted token transfer, so no contributor's amount is ever made public.
 ///
 /// @dev Privacy limits, stated plainly: who contributed is public, how many wallets is public, the total is public
-///      at close, and every unwrap or token claim is a public amount. The Flap token is a plain ERC-20.
+///      at close, and every unwrap is a public amount. On the Flap path, token claims are public amounts too, because
+///      the Flap token is a plain ERC-20.
 contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     // ------------------------------------------------------------------ constants
 
@@ -64,19 +70,22 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     uint32 public constant MAX_CONTRIBUTORS = 200;
     uint64 public constant MIN_DURATION = 1 minutes;
     uint64 public constant MAX_DURATION = 7 days;
-    /// @notice Time after the total is known within which the Flap launch must happen, or the raise can be abandoned.
-    uint64 public constant LAUNCH_WINDOW = 3 days;
+    /// @notice Time after the total is known that Flap has to accept the launch before the Ghost Swap fallback opens.
+    uint64 public constant LAUNCH_WINDOW = 1 days;
+    /// @notice Batch length of the fallback Ghost Swap market.
+    uint64 public constant POOL_BATCH_SECONDS = 60;
     /// @notice Supply of the Flap token: 1,000,000,000 tokens (18 decimals).
     uint256 public constant TOTAL_SUPPLY = 1_000_000_000 ether;
     /// @notice Token wei per allocation unit: allocations are tracked with 6 decimals so they fit in 64 bits.
     uint256 public constant TOKEN_UNIT = 1e12;
-    uint16 public constant BUY_TAX_BPS = 100;
-    uint16 public constant SELL_TAX_BPS = 100;
 
     // ------------------------------------------------------------------ config
 
     address public immutable hub;
     GhostBNB public immutable gbnb;
+    GhostRaiseVenue public immutable venue;
+    /// @notice Created through Flap's Portal. A raise created directly can only launch on the Ghost Swap fallback.
+    bool public immutable viaFlap;
     address public immutable creator;
     uint64 public immutable softCap;
     uint64 public immutable walletCap;
@@ -107,6 +116,10 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
 
     address public token;
     address public pool;
+    /// @notice True when the token launched on the Ghost Swap fallback instead of Flap.
+    bool public onGhostSwap;
+    /// @notice Ghost Swap path: whether a contributor's sealed allocation was paid (the amount stays encrypted).
+    mapping(address contributor => bool) public sealedClaimed;
     uint64 public reserveUnits; // contributors' share of the supply, in TOKEN_UNITs
 
     mapping(address => euint64) private _contribution;
@@ -140,6 +153,7 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     event Refunded(address indexed contributor);
     event ClaimRequested(uint256 indexed id, address indexed to, uint64 amount, bytes32 okHandle);
     event ClaimPaid(uint256 indexed id, address indexed to, uint64 amount, bool ok);
+    event SealedClaim(address indexed contributor);
 
     // ------------------------------------------------------------------ errors
 
@@ -158,12 +172,12 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     error UnwrapFailed();
     error TransferFailed();
 
-    constructor(address hub_, GhostBNB gbnb_, address creator_, RaiseConfig memory c) payable {
+    constructor(address hub_, GhostBNB gbnb_, GhostRaiseVenue venue_, address creator_, RaiseConfig memory c) payable {
         if (
             hub_ == address(0) ||
             creator_ == address(0) ||
-            !_safeText(c.name, 32) ||
-            !_safeText(c.symbol, 10) ||
+            !venue_.safeText(c.name, 32) ||
+            !venue_.safeText(c.symbol, 10) ||
             bytes(c.meta).length > 128 ||
             c.salt == bytes32(0) ||
             c.softCap == 0 ||
@@ -178,6 +192,7 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
 
         hub = hub_;
         gbnb = gbnb_;
+        venue = venue_;
         creator = creator_;
         softCap = c.softCap;
         walletCap = c.walletCap;
@@ -192,9 +207,13 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
         _raised = FHE.asEuint64(0);
         FHE.allowThis(_raised);
 
-        // Flap requires the Launcher itself to lock the salt; the factory forwards exactly the fee.
-        if (msg.value != IPortal(hub_).SALT_LOCK_FEE()) revert BadParams();
-        IPortal(hub_).lockSalt{value: msg.value}(c.salt, uint8(IPortalTypes.LaunchKind.DIRECT_V2_POOL_TAX));
+        // Created through Flap's Portal: Flap requires the Launcher itself to lock the salt, and the factory forwards
+        // exactly the fee. Created directly (no fee): the raise can only launch on the Ghost Swap fallback.
+        viaFlap = msg.value > 0;
+        if (viaFlap) {
+            if (msg.value != IPortal(hub_).SALT_LOCK_FEE()) revert BadParams();
+            IPortal(hub_).lockSalt{value: msg.value}(c.salt, uint8(IPortalTypes.LaunchKind.DIRECT_V2_POOL_TAX));
+        }
     }
 
     receive() external payable {
@@ -247,6 +266,8 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
         uint64 fundedAt;
         uint256 withdrawId;
         address token;
+        address pool;
+        bool onGhostSwap;
         euint64 raised;
     }
 
@@ -268,6 +289,8 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
                 fundedAt: fundedAt,
                 withdrawId: withdrawId,
                 token: token,
+                pool: pool,
+                onGhostSwap: onGhostSwap,
                 raised: _raised
             });
     }
@@ -395,15 +418,65 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
         emit FlapDistributionInitialized(token_, amount);
     }
 
-    /// @notice If the launch has not happened LAUNCH_WINDOW after the total was known, refund everyone instead.
-    ///         Anyone can call this. The pending unwrap is cancelled, so no proof is needed.
-    function abandon() external {
+    /// @notice Whether Flap's Portal has enabled the factory that created this raise, so a Flap launch can run.
+    function flapReady() public view returns (bool enabled) {
+        if (!viaFlap) return false;
+        (enabled, ) = IPortal(hub).launcherFactoryMultiplier(IPortal(hub).getLauncher(address(this)).launcherFactory);
+    }
+
+    /// @notice The fallback: open a sealed-batch Ghost Swap market instead of a Flap pool. Allowed while Flap has not
+    ///         enabled this raise's factory, or LAUNCH_WINDOW after the total was known. Anyone can call it. The whole
+    ///         raise (in gwBNB) and poolBps of the supply seed the pool, so it opens at the price Flap would have used.
+    function launchOnGhostSwap() external {
         if (state != State.Funded) revert WrongState();
         uint256 until = uint256(fundedAt) + LAUNCH_WINDOW;
-        if (block.timestamp <= until) revert WindowOpen(until);
-        gbnb.cancelWithdraw(withdrawId);
-        state = State.Failed;
-        emit RaiseFailed(totalRaised, contributors);
+        if (flapReady() && block.timestamp <= until) revert WindowOpen(until);
+        gbnb.cancelWithdraw(withdrawId); // the total stays here as gwBNB
+
+        uint64 poolUnits = uint64(poolToken() / TOKEN_UNIT);
+        uint64 creatorUnits = uint64(creatorToken() / TOKEN_UNIT);
+        reserveUnits = uint64((TOTAL_SUPPLY - poolToken() - creatorToken()) / TOKEN_UNIT);
+        (GhostToken token_, GhostPool pool_) = venue.open(
+            name,
+            symbol,
+            GhostToken(address(gbnb)),
+            poolUnits,
+            reserveUnits + creatorUnits,
+            POOL_BATCH_SECONDS
+        );
+        euint64 seed = FHE.asEuint64(totalRaised);
+        FHE.allowTransient(seed, address(gbnb));
+        gbnb.confidentialTransfer(address(pool_), seed);
+        pool_.initialize(poolUnits, totalRaised);
+        if (creatorUnits > 0) {
+            euint64 c = FHE.asEuint64(creatorUnits);
+            FHE.allowTransient(c, address(token_));
+            token_.confidentialTransfer(creator, c);
+        }
+
+        state = State.Launched;
+        onGhostSwap = true;
+        token = address(token_);
+        pool = address(pool_);
+        emit RaiseLaunched(address(token_), address(pool_), totalRaised, poolUnits);
+    }
+
+    /// @notice Ghost Swap path: pay a contributor their whole allocation as an ENCRYPTED token transfer. Nothing is
+    ///         decrypted. Anyone can call it for anyone; the tokens always go to the contributor.
+    function claimSealed(address who) public {
+        if (state != State.Launched || !onGhostSwap) revert WrongState();
+        if (!hasContributed[who]) revert NoContribution();
+        if (sealedClaimed[who]) revert AlreadyDone();
+        sealedClaimed[who] = true;
+        _ensureAllocation(who);
+        euint64 alloc = _allocation[who];
+        euint64 zero = FHE.asEuint64(0);
+        _allocation[who] = zero;
+        FHE.allowThis(zero);
+        FHE.allow(zero, who);
+        FHE.allowTransient(alloc, token);
+        GhostToken(token).confidentialTransfer(who, alloc);
+        emit SealedClaim(who);
     }
 
     /// @notice Return a contribution, encrypted, after a failed raise. Anyone can call it for anyone.
@@ -427,7 +500,7 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
     /// @notice Ask to take `amount` token units (10^12 token wei) of your encrypted allocation. Your allocation is
     ///         set on the first request. Finish with `finishClaim` once the check is decrypted.
     function requestClaim(uint64 amount) external returns (uint256 id) {
-        if (state != State.Launched) revert WrongState();
+        if (state != State.Launched || onGhostSwap) revert WrongState();
         if (!hasContributed[msg.sender]) revert NoContribution();
         if (amount == 0) revert BadParams();
         _ensureAllocation(msg.sender);
@@ -481,67 +554,12 @@ contract GhostRaise is ZamaMultiChainConfig, IStrategy, ILauncherDescription {
 
     // ------------------------------------------------------------------ Flap launch parameters
 
-    function _params(uint256 poolQuote) private view returns (IPortalTypes.CreateTaxTokenParams memory p) {
-        p.name = name;
-        p.symbol = symbol;
-        p.meta = meta;
-        p.totalSupply = TOTAL_SUPPLY;
-        p.salt = launchSalt;
-        p.quoteToken = address(0); // native BNB
-        p.dexId = 0;
-        p.poolQuote = poolQuote;
-        p.poolToken = poolToken();
-        p.buyTaxRate = BUY_TAX_BPS;
-        p.sellTaxRate = SELL_TAX_BPS;
-        p.taxDuration = 30 days;
-        p.antiFarmerDuration = 1 days;
-        // The whole tax goes back into the pool's liquidity.
-        p.feeConfigs = new IPortalTypes.FeeConfig[](1);
-        p.feeConfigs[0] = IPortalTypes.FeeConfig({feeType: IPortalTypes.FeeSlotType.LP_BPS, bps: 10000, configData: ""});
-        p.exemptAddrs = new address[](0);
-        (p.extensionID, p.extensionData) = LaunchExtensionHelper.encodeCreator(creator);
+    function _params(uint256 poolQuote) private view returns (IPortalTypes.CreateTaxTokenParams memory) {
+        return venue.flapParams(name, symbol, meta, launchSalt, TOTAL_SUPPLY, poolQuote, poolToken(), creator);
     }
-
-    // ------------------------------------------------------------------ Flap description
 
     /// @inheritdoc ILauncherDescription
     function description() external view override returns (string memory) {
-        string memory head = string.concat(
-            '{"v":1,"name":"',
-            name,
-            '","symbol":"',
-            symbol,
-            '","quoteToken":"0x0000000000000000000000000000000000000000","targetRaise":"',
-            _toString(uint256(softCap) * 1e12),
-            '","poolTokenRatio":"',
-            _toString(uint256(poolBps) * 1e14)
-        );
-        return
-            string.concat(
-                head,
-                unicode'","titleZh":"幽灵募资：密封出资","titleEn":"Ghost Raise: sealed contributions",',
-                unicode'"summaryZh":"出资金额加密，结束时只公开总额。全部 BNB 注入流动性池。",',
-                '"summaryEn":"Encrypted contributions; only the total is revealed at close. The whole raise seeds the pool."}'
-            );
-    }
-
-    /// @dev Printable ASCII without quotes or backslashes, so `description()` needs no escaping.
-    function _safeText(string memory s, uint256 max) private pure returns (bool) {
-        bytes memory b = bytes(s);
-        if (b.length == 0 || b.length > max) return false;
-        for (uint256 i = 0; i < b.length; i++) {
-            bytes1 ch = b[i];
-            if (ch < 0x20 || ch > 0x7e || ch == '"' || ch == "\\") return false;
-        }
-        return true;
-    }
-
-    function _toString(uint256 v) private pure returns (string memory) {
-        if (v == 0) return "0";
-        uint256 len;
-        for (uint256 t = v; t != 0; t /= 10) len++;
-        bytes memory out = new bytes(len);
-        for (; v != 0; v /= 10) out[--len] = bytes1(uint8(48 + (v % 10)));
-        return string(out);
+        return venue.describe(name, symbol, softCap, poolBps);
     }
 }

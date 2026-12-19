@@ -1,4 +1,4 @@
-// Ghost Raise: sealed contributions that seed a Flap Pool Launch.
+// Ghost Raise: sealed contributions that seed a Flap Pool Launch, or a sealed Ghost Swap market when Flap can't take it.
 // main.ts owns the page, the wallet and the shared helpers; it hands them in through RaiseCtx.
 import {
   type Address,
@@ -17,6 +17,7 @@ import {
 import { GhostBNBAbi } from './abi/GhostBNB';
 import { GhostRaiseAbi } from './abi/GhostRaise';
 import { GhostRaiseFactoryAbi } from './abi/GhostRaiseFactory';
+import { GhostTokenAbi } from './abi/GhostToken';
 import { type Deployment, getFhevm, publicClient } from './chain';
 import { t } from './i18n';
 import { createPermits } from './permits';
@@ -62,19 +63,22 @@ type Raise = {
   fundedAt: bigint;
   withdrawId: bigint;
   token: Address;
+  pool: Address;
+  onGhostSwap: boolean;
   raised: Hex;
 };
 
 const DEC = 6; // GhostBNB units: 10^12 wei
 const TOKEN_UNIT = 10n ** 12n;
 const MIN_CONTRIBUTORS = 3;
-const LAUNCH_WINDOW = 3n * 86400n;
+const LAUNCH_WINDOW = 86400n; // GhostRaise.LAUNCH_WINDOW: how long Flap gets before the Ghost Swap fallback
 const DURATIONS = [5, 60, 1440, 4320] as const; // minutes
 const ZERO = '0x0000000000000000000000000000000000000000';
 
 const PortalAbi = parseAbi([
   'function SALT_LOCK_FEE() view returns (uint256)',
   'function newLauncher(address launcherFactory, bytes data) payable returns (address)',
+  'function launcherFactoryMultiplier(address factory) view returns (bool enabled, uint16 multiplierBps)',
 ]);
 const Erc20Abi = parseAbi(['function balanceOf(address) view returns (uint256)']);
 
@@ -132,6 +136,10 @@ export function createRaiseModule(ctx: RaiseCtx) {
     contribution: undefined as Hex | undefined,
     allocation: undefined as Hex | undefined,
     tokenBal: 0n,
+    sealedClaimed: false,
+    tokenSealed: undefined as Hex | undefined, // encrypted balance of a Ghost Swap raise token
+    flapOn: false, // Flap has enabled our factory, so new raises go through its Portal
+    flapReady: false, // the selected raise can launch on Flap
     pendingClaim: undefined as { id: bigint; amount: bigint } | undefined,
     pendingWithdraw: undefined as { id: bigint; amount: bigint } | undefined,
     // inputs
@@ -178,7 +186,16 @@ export function createRaiseModule(ctx: RaiseCtx) {
   async function refresh() {
     const f = factory();
     if (!f) return;
-    const count = await rd<bigint>(f, GhostRaiseFactoryAbi, 'raiseCount');
+    const portal = ctx.dep()?.flapPortal;
+    const [count, flapOn] = await Promise.all([
+      rd<bigint>(f, GhostRaiseFactoryAbi, 'raiseCount'),
+      portal
+        ? rd<readonly [boolean, number]>(portal, PortalAbi, 'launcherFactoryMultiplier', [f])
+            .then(([on]) => on)
+            .catch(() => false)
+        : Promise.resolve(false),
+    ]);
+    R.flapOn = flapOn;
     const idx: bigint[] = [];
     for (let i = count - 1n; i >= 0n && idx.length < 20; i--) idx.push(i);
     const addrs = await Promise.all(idx.map((i) => rd<Address>(f, GhostRaiseFactoryAbi, 'raises', [i])));
@@ -187,6 +204,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
 
     const r = selected();
     R.contributorList = r ? [...(await rd<Address[]>(r.address, GhostRaiseAbi, 'contributorsList'))] : [];
+    R.flapReady = r?.state === 2 ? await rd<boolean>(r.address, GhostRaiseAbi, 'flapReady').catch(() => false) : false;
     const me = ctx.account();
     if (!me) {
       Object.assign(R, {
@@ -196,7 +214,14 @@ export function createRaiseModule(ctx: RaiseCtx) {
         refunded: false,
         allocationSet: false,
       });
-      Object.assign(R, { contribution: undefined, allocation: undefined, tokenBal: 0n, pendingClaim: undefined });
+      Object.assign(R, {
+        contribution: undefined,
+        allocation: undefined,
+        tokenBal: 0n,
+        tokenSealed: undefined,
+        sealedClaimed: false,
+        pendingClaim: undefined,
+      });
       R.loaded = true;
       return;
     }
@@ -233,7 +258,11 @@ export function createRaiseModule(ctx: RaiseCtx) {
         const c = await rd<{ amount: bigint; done: boolean }>(r.address, GhostRaiseAbi, 'getClaim', [id]);
         if (!c.done) R.pendingClaim = { id, amount: c.amount };
       }
-      R.tokenBal = r.token !== ZERO ? await rd<bigint>(r.token, Erc20Abi, 'balanceOf', [me]) : 0n;
+      R.tokenBal = 0n;
+      R.tokenSealed = undefined;
+      R.sealedClaimed = r.onGhostSwap && (await rd<boolean>(r.address, GhostRaiseAbi, 'sealedClaimed', [me]));
+      if (r.onGhostSwap) R.tokenSealed = await rd<Hex>(r.token, GhostTokenAbi, 'confidentialBalanceOf', [me]);
+      else if (r.token !== ZERO) R.tokenBal = await rd<bigint>(r.token, Erc20Abi, 'balanceOf', [me]);
     }
     R.loaded = true;
   }
@@ -304,12 +333,17 @@ export function createRaiseModule(ctx: RaiseCtx) {
       if (!/^[A-Z0-9]{1,10}$/.test(symbol)) return ctx.toast(t('The symbol must be 1 to 10 letters or digits.'), 'err');
       if (!soft || !cap) return ctx.toast(t('Soft cap and wallet cap must be above zero.'), 'err');
       if (f.meta.length > 128) return ctx.toast(t('The metadata link is too long.'), 'err');
-      const tt = ctx.toast(t('Finding a token address that ends in 7777, as Flap requires…'), '', 0);
-      let salt: Hex;
-      try {
-        salt = await mineSalt(dep.flapPortal!, dep.flapTokenImpl!);
-      } finally {
-        tt.remove();
+      // Through Flap's Portal when Flap has enabled our factory; otherwise straight from the factory, and the raise
+      // launches on Ghost Swap. The salt only matters to Flap.
+      const viaFlap = R.flapOn && !!dep.flapPortal && !!dep.flapTokenImpl;
+      let salt = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+      if (viaFlap) {
+        const tt = ctx.toast(t('Finding a token address that ends in 7777, as Flap requires…'), '', 0);
+        try {
+          salt = await mineSalt(dep.flapPortal!, dep.flapTokenImpl!);
+        } finally {
+          tt.remove();
+        }
       }
       const data = encodeAbiParameters(RAISE_CONFIG, [
         {
@@ -324,10 +358,17 @@ export function createRaiseModule(ctx: RaiseCtx) {
           creatorBps: f.creator,
         },
       ]);
-      const fee = await rd<bigint>(dep.flapPortal!, PortalAbi, 'SALT_LOCK_FEE');
-      const ok = await ctx.send(t('Create raise {sym} on Flap', { sym: symbol }), () =>
-        ctx.write('newLauncher', dep.flapPortal!, PortalAbi, [factory()!, data], fee),
-      );
+      let ok: boolean;
+      if (viaFlap) {
+        const fee = await rd<bigint>(dep.flapPortal!, PortalAbi, 'SALT_LOCK_FEE');
+        ok = await ctx.send(t('Create raise {sym} on Flap', { sym: symbol }), () =>
+          ctx.write('newLauncher', dep.flapPortal!, PortalAbi, [factory()!, data], fee),
+        );
+      } else {
+        ok = await ctx.send(t('Create raise {sym}', { sym: symbol }), () =>
+          ctx.write('createRaise', factory()!, GhostRaiseFactoryAbi, [data]),
+        );
+      }
       if (ok) {
         R.form = { ...R.form, name: '', symbol: '', meta: '' };
         R.sel = undefined;
@@ -427,6 +468,13 @@ export function createRaiseModule(ctx: RaiseCtx) {
         r = await readRaise(r.address);
       }
       if (r.state === 2) {
+        if (!(await rd<boolean>(r.address, GhostRaiseAbi, 'flapReady'))) {
+          const ok = await ctx.send(t('Open the sealed Ghost Swap market'), () =>
+            ctx.write('launchOnGhostSwap', r!.address, GhostRaiseAbi, []),
+          );
+          if (ok) ctx.toast(t('Launched on Ghost Swap. The whole raise is now the pool’s liquidity.'));
+          return;
+        }
         const w = await rd<{ ok: Hex }>(gw(), GhostBNBAbi, 'getWithdrawal', [r.withdrawId]);
         const proof = await publicProof(w.ok, t('the pool funds'));
         if (!proof) return;
@@ -437,10 +485,14 @@ export function createRaiseModule(ctx: RaiseCtx) {
       }
     });
 
-  const abandon = () =>
-    ctx.busy('rabandon', () =>
-      ctx.send(t('Abandon and refund'), () => ctx.write('abandon', R.sel!, GhostRaiseAbi, [])),
-    );
+  /** The fallback when Flap refused the launch for a whole LAUNCH_WINDOW. */
+  const ghostSwap = () =>
+    ctx.busy('rghost', async () => {
+      const ok = await ctx.send(t('Open the sealed Ghost Swap market'), () =>
+        ctx.write('launchOnGhostSwap', R.sel!, GhostRaiseAbi, []),
+      );
+      if (ok) ctx.toast(t('Launched on Ghost Swap. The whole raise is now the pool’s liquidity.'));
+    });
 
   const refund = () =>
     ctx.busy('rrefund', async () => {
@@ -452,6 +504,13 @@ export function createRaiseModule(ctx: RaiseCtx) {
     ctx.busy('rclaim', async () => {
       const r = selected();
       if (!r) return;
+      if (r.onGhostSwap) {
+        const ok = await ctx.send(t('Claim your {sym}', { sym: esc(r.symbol) }), () =>
+          ctx.write('claimSealed', r.address, GhostRaiseAbi, [ctx.account()!]),
+        );
+        if (ok) ctx.toast(t('Tokens sent to your wallet, encrypted. Only you can see how many.'));
+        return;
+      }
       if (!R.pendingClaim) {
         if (!R.allocationSet) {
           const ok = await ctx.send(t('Compute your encrypted share'), () =>
@@ -492,6 +551,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
       if (R.wrapped) await decryptMine(gw(), R.wrapped);
       if (r && R.contribution) await decryptMine(r.address, R.contribution);
       if (r && R.allocationSet && R.allocation) await decryptMine(r.address, R.allocation);
+      if (r?.onGhostSwap && R.tokenSealed) await decryptMine(r.token, R.tokenSealed);
     });
 
   // ------------------------------------------------------------ rendering
@@ -530,7 +590,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
       text = t('Ready to launch');
       cls = 'ok';
     } else if (r.state === 3) {
-      text = t('Live on Flap');
+      text = r.onGhostSwap ? t('Live on Ghost Swap') : t('Live on Flap');
       cls = 'ok';
     } else {
       text = t('Refunding');
@@ -576,17 +636,38 @@ export function createRaiseModule(ctx: RaiseCtx) {
         <p class="hint">${t('You can contribute more than once; your total counts up to the {cap} gwBNB wallet cap and anything above it is refunded at once. A contribution can’t be withdrawn while the raise is open.', { cap: fmt(r.walletCap) })}</p>`;
     }
     if (r.state <= 2) {
+      const toFlap = r.state === 2 && R.flapReady;
       const label =
         r.state === 0
           ? t('Close &amp; finalize raise')
           : r.state === 1
             ? t('Finalize with decryption proof')
-            : t('Launch on Flap');
+            : toFlap
+              ? t('Launch on Flap')
+              : t('Open the sealed Ghost Swap market');
       const until = r.fundedAt + LAUNCH_WINDOW;
-      const canAbandon = r.state === 2 && BigInt(ctx.chainTime()) > until;
+      const canFallback = toFlap && BigInt(ctx.chainTime()) > until;
+      const hint =
+        r.state !== 2
+          ? t('Anyone can do this after the deadline.')
+          : toFlap
+            ? t(
+                'The launch unwraps exactly the total and hands it to Flap with {p} of the supply. If Flap refuses it for a day, anyone can open a sealed Ghost Swap market instead.',
+                { p: pct(r.poolBps) },
+              )
+            : t(
+                'The whole raise, still encrypted gwBNB, seeds a sealed-batch Ghost Swap pool with {p} of the supply, at the price Flap would have used.',
+                { p: pct(r.poolBps) },
+              );
       return `<button class="btn big" data-ract="advance" ${dis()}>${spin('radvance')}${label}</button>
-        ${canAbandon ? `<button class="btn ghost" style="margin-top:8px" data-ract="abandon" ${dis()}>${spin('rabandon')}${t('Abandon and refund everyone')}</button>` : ''}
-        <p class="hint">${r.state === 2 ? t('The launch unwraps exactly the total and hands it to Flap with {p} of the supply. If Flap refuses it for {d} days, anyone can abandon the raise and everyone is refunded.', { p: pct(r.poolBps), d: 3 }) : t('Anyone can do this after the deadline.')}</p>`;
+        ${canFallback ? `<button class="btn ghost" style="margin-top:8px" data-ract="ghostswap" ${dis()}>${spin('rghost')}${t('Open the sealed Ghost Swap market')}</button>` : ''}
+        <p class="hint">${hint}</p>`;
+    }
+    if (r.state === 3 && R.hasContributed && r.onGhostSwap) {
+      if (R.sealedClaimed)
+        return `<p class="hint">${t('Everything claimed. Your {sym} balance is encrypted; only you can see it.', { sym: esc(r.symbol) })}</p>`;
+      return `<button class="btn big" data-ract="claim" ${dis()}>${spin('rclaim')}${t('Claim your {sym}', { sym: esc(r.symbol) })}</button>
+        <p class="hint">${t('Your share is contribution × contributors’ supply ÷ total, computed while encrypted, and it arrives as an encrypted transfer. Nobody, not even the raise, learns how many tokens you got.')}</p>`;
     }
     if (r.state === 3 && R.hasContributed) {
       const pend = R.pendingClaim;
@@ -615,15 +696,21 @@ export function createRaiseModule(ctx: RaiseCtx) {
         : r.state === 4 && r.totalRaised === 0n
           ? '<b>—</b>'
           : `<b>${ctx.sealed(undefined, 70)}</b>`;
+    const link = (a: Address) =>
+      ctx.explorer
+        ? `<a href="${ctx.explorer}/address/${a}" target="_blank" rel="noopener">${ctx.short(a)}</a>`
+        : ctx.short(a);
     const flap =
-      r.state === 3
-        ? `<p class="hint mono">${t('Token')} ${ctx.isLocal ? ctx.short(r.token) : `<a href="https://flap.sh/bnb-testnet/${r.token}" target="_blank" rel="noopener">${ctx.short(r.token)} on Flap</a>`}${R.tokenBal ? ` · ${t('you hold {n}', { n: fmt(R.tokenBal / TOKEN_UNIT, 2) })}` : ''}</p>`
-        : '';
+      r.state !== 3
+        ? ''
+        : r.onGhostSwap
+          ? `<p class="hint mono">${t('Token')} ${link(r.token)} · ${t('Ghost Swap pool')} ${link(r.pool)}${R.tokenSealed && !isZero(R.tokenSealed) ? ` · ${t('you hold {n}', { n: ctx.sealed(R.tokenSealed, 56) })}` : ''}</p>`
+          : `<p class="hint mono">${t('Token')} ${ctx.isLocal ? ctx.short(r.token) : `<a href="https://flap.sh/bnb-testnet/${r.token}" target="_blank" rel="noopener">${ctx.short(r.token)} on Flap</a>`}${R.tokenBal ? ` · ${t('you hold {n}', { n: fmt(R.tokenBal / TOKEN_UNIT, 2) })}` : ''}</p>`;
     const mine =
       ctx.account() && R.hasContributed
         ? `<div class="balances" style="margin-top:14px">
             <div class="b"><small>${t('Your contribution')}</small><b>${ctx.sealed(R.contribution, 80)}</b></div>
-            ${r.state === 3 && R.allocationSet ? `<div class="b"><small>${t('{sym} left to claim', { sym: esc(r.symbol) })}</small><b>${ctx.sealed(R.allocation, 80)}</b></div>` : ''}
+            ${r.state === 3 && R.allocationSet && !r.onGhostSwap ? `<div class="b"><small>${t('{sym} left to claim', { sym: esc(r.symbol) })}</small><b>${ctx.sealed(R.allocation, 80)}</b></div>` : ''}
           </div>`
         : '';
     return `<section class="card" aria-label="${t('Raise')}" aria-live="polite">
@@ -728,7 +815,15 @@ export function createRaiseModule(ctx: RaiseCtx) {
       )}</div></div>
       <div class="field"><label><span>${t('Contributions stay open for')}</span></label><div class="seg">${dur}</div></div>
       ${action}
-      <p class="hint">${t('Creating goes through Flap’s Pool Launch Portal and costs its salt-lock fee plus gas. If the raise succeeds, all of it becomes the pool’s tBNB next to your chosen share of the supply; contributors get the rest of the supply. Flap requires a minimum pool value in USD, so a small raise may not be allowed to launch.')}</p>
+      <p class="hint">${
+        R.flapOn
+          ? t(
+              'Creating goes through Flap’s Pool Launch Portal and costs its salt-lock fee plus gas. If the raise succeeds, all of it becomes the pool’s tBNB next to your chosen share of the supply; contributors get the rest of the supply. If Flap won’t launch it within a day (its pools have a minimum USD value), it opens a sealed Ghost Swap market instead.',
+            )
+          : t(
+              'If the raise succeeds, all of it seeds a sealed Ghost Swap pool next to your chosen share of the supply, and contributors get the rest of the supply as encrypted balances. Only gas to create.',
+            )
+      }</p>
     </section>`;
   }
 
@@ -749,7 +844,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
       enable,
       give: contribute,
       advance,
-      abandon,
+      ghostswap: ghostSwap,
       refund,
       claim,
       reveal,
@@ -761,7 +856,7 @@ export function createRaiseModule(ctx: RaiseCtx) {
       el.addEventListener('click', () => {
         R.sel = el.dataset.rsel as Address;
         R.contribution = R.allocation = undefined;
-        R.hasContributed = R.allocationSet = false;
+        R.hasContributed = R.allocationSet = R.sealedClaimed = false;
         ctx.render();
         refresh()
           .then(ctx.render)

@@ -39,8 +39,9 @@ work until the real flow ships.
 | [`GhostLaunch.sol`](contracts/GhostLaunch.sol)             | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations, and a Ghost Swap pool seeded at the sale price on success |
 | [`GhostPoolFactory.sol`](contracts/GhostPoolFactory.sol)   | Deploys the Ghost Swap pool for each successful launch (kept separate for the 24 KB size limit)                                                    |
 | [`GhostBNB.sol`](contracts/GhostBNB.sol)                   | Confidential wrapped BNB: encrypted balances, proof-checked unwraps                                                                                |
-| [`GhostRaise.sol`](contracts/GhostRaise.sol)               | Flap Pool Launch Launcher with sealed contributions; hands the whole raise to Flap as pool liquidity                                               |
-| [`GhostRaiseFactory.sol`](contracts/GhostRaiseFactory.sol) | Flap Launcher factory that Flap's Portal calls to create each raise                                                                                |
+| [`GhostRaise.sol`](contracts/GhostRaise.sol)               | Flap Pool Launch Launcher with sealed contributions; hands the whole raise to Flap, or to a sealed Ghost Swap pool, as liquidity                   |
+| [`GhostRaiseFactory.sol`](contracts/GhostRaiseFactory.sol) | Flap Launcher factory that Flap's Portal calls to create each raise; `createRaise` works without Flap                                              |
+| [`GhostRaiseVenue.sol`](contracts/GhostRaiseVenue.sol)     | Opens the Ghost Swap fallback market for a raise: a confidential token and a sealed-batch pool                                                     |
 
 Deployed addresses are in [`web/public/deployments/97.json`](web/public/deployments) and linked in the site footer.
 
@@ -108,13 +109,15 @@ replace an older launchpad:
 npm run deploy:launch:bscTestnet
 ```
 
-To add Ghost Raise (GhostBNB and the Flap Launcher factory, pointed at Flap's Pool Launch Portal):
+To add Ghost Raise (GhostBNB, the Ghost Swap fallback venue and the Flap Launcher factory, pointed at Flap's Pool Launch
+Portal):
 
 ```bash
 npm run deploy:raise:bscTestnet
 ```
 
-Flap must then enable the printed factory address on its Portal before raises can launch. Until the deployment file
+Raises work at once: until Flap enables the printed factory address on its Portal, the site creates them directly and
+they launch on a sealed Ghost Swap market. Once Flap enables it, new raises go through Flap. Until the deployment file
 has a `raiseFactory`, the site keeps Ghost Raise marked as Building. Locally, `npm run deploy:raise:local` (after
 `npm run deploy:local`) deploys a mock Portal and enables the factory, so the whole flow works offline.
 
