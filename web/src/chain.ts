@@ -141,8 +141,47 @@ export async function connectWallet(
   const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as Address[];
   if (!accounts?.length) throw new Error(t('The wallet did not share an account.'));
   await ensureChain(provider, target);
-  const wallet = createWalletClient({ account: accounts[0], chain, transport: custom(provider) });
+  const wallet = createWalletClient({ account: accounts[0], chain, transport: custom(reauthorizing(provider)) });
   return { wallet, account: accounts[0] };
+}
+
+/** Requests that need the wallet's permission for this site, on the network the wallet is on. */
+const SIGNING = new Set([
+  'personal_sign',
+  'eth_sign',
+  'eth_signTypedData',
+  'eth_signTypedData_v3',
+  'eth_signTypedData_v4',
+  'eth_sendTransaction',
+]);
+
+/**
+ * Wallets that grant a site access per network (MetaMask's newer permissions, several extensions) answer 4100,
+ * "not authorized", when the site signs on a network it was not connected on: Ghost Pay signs on BNB Chain while the
+ * other modules connect on BSC Testnet. On 4100 this asks the wallet for permission again, which opens its connect
+ * screen, then sends the same request once more. Nothing is sent unless the user approves in the wallet.
+ */
+function reauthorizing(provider: EIP1193Provider): EIP1193Provider {
+  const request = (async (args: { method: string; params?: unknown }) => {
+    try {
+      return await provider.request(args as never);
+    } catch (e) {
+      if ((e as { code?: number }).code !== 4100 || !SIGNING.has(args.method)) throw e;
+      try {
+        await provider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] } as never);
+      } catch (p) {
+        if ((p as { code?: number }).code === 4001) throw p; // the user said no
+        await provider.request({ method: 'eth_requestAccounts' });
+      }
+      return provider.request(args as never);
+    }
+  }) as EIP1193Provider['request'];
+  return {
+    ...provider,
+    on: provider.on?.bind(provider),
+    removeListener: provider.removeListener?.bind(provider),
+    request,
+  };
 }
 
 const rejected = (e: unknown) => (e as { code?: number }).code === 4001;

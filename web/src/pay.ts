@@ -816,6 +816,10 @@ export function createPayModule(ctx: PayCtx) {
     const short = (e as { shortMessage?: string }).shortMessage;
     if (/rejected|denied|4001/i.test(s)) return t('You rejected the request in your wallet.');
     if (/insufficient funds/i.test(s)) return t('Not enough BNB for gas on BNB Chain.');
+    if (/has not been authorized|4100/i.test(s) || (e as { code?: number }).code === 4100)
+      return t(
+        'Your wallet has not authorized this site for this account. Open your wallet, connect this site, then try again.',
+      );
     return short ?? s;
   }
 
