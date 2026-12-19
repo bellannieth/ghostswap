@@ -76,7 +76,6 @@ async function api<T>(base: string, path: string, init?: RequestInit): Promise<T
   const r = await fetch(base + path, init);
   const text = await r.text();
   if (!r.ok) {
-    if (r.status === 451) throw new ApiError(t('AnomaPay is not available in your region.'), 451);
     let msg = `${r.status} ${r.statusText}`;
     try {
       const j = JSON.parse(text) as { message?: string; error?: string; errors?: { detail?: string } };
@@ -185,6 +184,7 @@ export function createPayModule(ctx: PayCtx) {
     sdk: undefined as Sdk | undefined,
     cfg: undefined as SupportedChainConfig | undefined,
     cfgErr: '',
+    cfgStatus: 0,
     cfgLoading: false,
     keyring: undefined as UserKeyring | undefined,
     payAddress: '',
@@ -248,6 +248,7 @@ export function createPayModule(ctx: PayCtx) {
       applyIncoming();
     } catch (e) {
       P.cfgErr = e instanceof Error ? e.message : String(e);
+      P.cfgStatus = e instanceof ApiError ? e.status : 0;
     } finally {
       P.cfgLoading = false;
     }
@@ -997,7 +998,13 @@ export function createPayModule(ctx: PayCtx) {
 
   function appView(): string {
     if (P.cfgErr)
-      return `<section class="card"><h2>${t('AnomaPay unavailable')}</h2><p>${esc(P.cfgErr)}</p><button class="btn ghost" data-pact="retry">${t('Try again')}</button></section>`;
+      return `<section class="card"><h2>${t('AnomaPay unavailable')}</h2>
+        <p>${t('AnomaPay’s server answered:')} <code>${P.cfgStatus ? `HTTP ${P.cfgStatus} · ` : ''}${esc(P.cfgErr)}</code></p>
+        ${
+          P.cfgStatus === 451
+            ? `<p class="hint">${t('AnomaPay decides this from the network your browser connects through, not from this website: it answers the same way for every site. If anomapay.app works for you, open this page in that same browser and network, then try again.')}</p>`
+            : ''
+        }<button class="btn ghost" data-pact="retry">${t('Try again')}</button></section>`;
     if (!P.cfg) return `<section class="card"><p class="muted">${t('Loading AnomaPay…')}</p></section>`;
     if (!P.keyring || !P.owner || !same(P.owner, ctx.account() ?? ''))
       return `<div class="pay-narrow">${lockedCard()}</div>`;

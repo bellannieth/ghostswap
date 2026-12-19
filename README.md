@@ -23,8 +23,12 @@ work until the real flow ships.
 - **Ghost Route**: open Ghost Route in the sidebar and pick Mixnet or Strict to send the app's RPC, Zama relayer and
   AnomaPay traffic through the Nym mixnet. The page lists every flow and runs a report: your IP address with and without
   the mixnet, and latency for three flows.
-- **English and 中文**: switch in the header. Chinese is picked automatically for Chinese-language browsers, and
-  `npm run i18n:check` (run in CI) fails if any string is missing a translation.
+- **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
+  The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
+  (run in CI) fails if any string is missing from any language.
+- **Learn by doing**: the home page shows what a public chain reveals next to what Ghost Agent seals, walks through one
+  order step by step as you scroll, and **Get started** sets you up one question at a time. Every step ticks off from
+  real wallet state, never from a simulation. Motion is off for visitors who ask for reduced motion.
 
 ## Contracts
 
