@@ -729,12 +729,5 @@ export function createRouteModule(ctx: RouteCtx) {
     onPage = false;
   }
 
-  /** Header pill: shows the mode on every page and links here. */
-  function pill(): string {
-    if (MODE === 'off') return '';
-    const cls = tunnel.state === 'ready' ? '' : tunnel.state === 'failed' ? 'bad' : 'wait';
-    return `<a class="pill route-pill ${cls}" href="#route" title="${t('Ghost Route')}"><span class="dot"></span>${MODE === 'strict' ? t('Nym · strict') : t('Nym')}</a>`;
-  }
-
-  return { appView, bind, leave, pill };
+  return { appView, bind, leave };
 }

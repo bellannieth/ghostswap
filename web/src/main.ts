@@ -1208,7 +1208,6 @@ function header() {
     <a class="logo" href="#home" aria-label="Ghost Agent"><img src="./logo.svg" alt="" width="30" height="30" /><span class="logo-text">Ghost Agent</span></a>
     <nav class="topnav" aria-label="${t('Modules')}">${mods}${link('#docs', t('Docs'), S.docs)}</nav>
     <span class="spacer"></span>
-    ${Route.pill()}
     <span class="lang-wrap"><button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" aria-haspopup="menu" aria-expanded="${S.langMenu}">${icon(ICON_GLOBE)}<span class="lang-name">${LANGS.find((l) => l.id === lang)!.name}</span></button>${
       S.langMenu
         ? `<span class="lang-menu" role="menu">${LANGS.map(

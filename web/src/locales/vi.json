@@ -481,8 +481,6 @@
   "Report copied.": "Đã sao chép báo cáo.",
   "Could not copy. Download the JSON instead.": "Không sao chép được. Hãy tải JSON.",
   "Ghost Route": "Ghost Route",
-  "Nym · strict": "Nym · nghiêm ngặt",
-  "Nym": "Nym",
   "Reload and retry": "Tải lại và thử lại",
   "Pool liquidity must be between 0% and {max}% of the raise.": "Thanh khoản pool phải từ 0% đến {max}% số tiền huy động.",
   "To Ghost Swap pool": "Vào pool Ghost Swap",

@@ -481,8 +481,6 @@
   "Report copied.": "报告已复制。",
   "Could not copy. Download the JSON instead.": "无法复制。请改为下载 JSON。",
   "Ghost Route": "Ghost Route",
-  "Nym · strict": "Nym · 严格",
-  "Nym": "Nym",
   "Reload and retry": "重新加载并重试",
   "Pool liquidity must be between 0% and {max}% of the raise.": "资金池流动性须为募集额的 0% 到 {max}%。",
   "To Ghost Swap pool": "注入 Ghost Swap 资金池",

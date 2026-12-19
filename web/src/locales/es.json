@@ -481,8 +481,6 @@
   "Report copied.": "Informe copiado.",
   "Could not copy. Download the JSON instead.": "No se pudo copiar. Descarga el JSON en su lugar.",
   "Ghost Route": "Ghost Route",
-  "Nym · strict": "Nym · estricto",
-  "Nym": "Nym",
   "Reload and retry": "Recargar y reintentar",
   "Pool liquidity must be between 0% and {max}% of the raise.": "La liquidez del pool debe estar entre el 0% y el {max}% de lo recaudado.",
   "To Ghost Swap pool": "Al pool de Ghost Swap",

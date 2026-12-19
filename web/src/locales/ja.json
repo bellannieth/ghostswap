@@ -481,8 +481,6 @@
   "Report copied.": "レポートをコピーしました。",
   "Could not copy. Download the JSON instead.": "コピーできませんでした。JSON をダウンロードしてください。",
   "Ghost Route": "Ghost Route",
-  "Nym · strict": "Nym · 厳格",
-  "Nym": "Nym",
   "Reload and retry": "再読み込みして再試行",
   "Pool liquidity must be between 0% and {max}% of the raise.": "プールの流動性は調達額の 0% から {max}% の間にしてください。",
   "To Ghost Swap pool": "Ghost Swap プールへ",
