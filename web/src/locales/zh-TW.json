@@ -541,10 +541,6 @@
   "Limit #{id}: sell when price {dir} {trig}": "限價單 #{id}：價格 {dir} {trig} 時賣出",
   "Your wallet": "你的錢包",
   "Show amounts": "顯示金額",
-  "Only you can see these. Others see gold bars.": "只有你能看到這些。其他人只看到金色條。",
-  "Get test tokens": "領取測試代幣",
-  "Low on test BNB.": "測試 BNB 不多了。",
-  "Top up": "儲值",
   "limit check": "限價檢查",
   "swap": "兌換",
   "Last batch result": "上一批次結果",
@@ -596,5 +592,16 @@
   "example": "範例",
   "Everyone can see this.": "所有人都能看到這個。",
   "Now nobody can.": "現在誰也看不到。",
-  "Skip": "跳過"
+  "Skip": "跳過",
+  "BSC Testnet · hidden": "BSC 測試網 · 隱藏",
+  "BSC Testnet · public, pays fees": "BSC 測試網 · 公開，用於手續費",
+  "Get more": "取得更多",
+  "Limit check": "限價檢查",
+  "Hidden swap": "隱藏兌換",
+  "Total at today’s pool price. Only you can see this.": "按目前池價格計算的總額。只有你能看到。",
+  "Hidden. Tap the eye to see it. Nobody else can.": "已隱藏。點眼睛圖示查看，別人看不到。",
+  "Ghost Pay balances are on the Pay page.": "Ghost Pay 餘額在 Pay 頁面。",
+  "Activity": "動態",
+  "Get 10 gBNB + 6,000 gUSD": "領取 10 gBNB + 6,000 gUSD",
+  "No activity yet. Your swaps show up here.": "還沒有動態。你的兌換會顯示在這裡。"
 }

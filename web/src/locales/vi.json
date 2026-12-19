@@ -541,10 +541,6 @@
   "Limit #{id}: sell when price {dir} {trig}": "Giới hạn #{id}: bán khi giá {dir} {trig}",
   "Your wallet": "Ví của bạn",
   "Show amounts": "Hiện số lượng",
-  "Only you can see these. Others see gold bars.": "Chỉ bạn thấy được. Người khác chỉ thấy thanh vàng.",
-  "Get test tokens": "Nhận token thử nghiệm",
-  "Low on test BNB.": "Sắp hết BNB thử nghiệm.",
-  "Top up": "Nạp thêm",
   "limit check": "kiểm tra giới hạn",
   "swap": "hoán đổi",
   "Last batch result": "Kết quả lô trước",
@@ -596,5 +592,16 @@
   "example": "ví dụ",
   "Everyone can see this.": "Ai cũng thấy được điều này.",
   "Now nobody can.": "Giờ thì không ai thấy.",
-  "Skip": "Bỏ qua"
+  "Skip": "Bỏ qua",
+  "BSC Testnet · hidden": "BSC Testnet · ẩn",
+  "BSC Testnet · public, pays fees": "BSC Testnet · công khai, trả phí",
+  "Get more": "Nhận thêm",
+  "Limit check": "Kiểm tra giới hạn",
+  "Hidden swap": "Hoán đổi ẩn",
+  "Total at today’s pool price. Only you can see this.": "Tổng theo giá pool hiện tại. Chỉ bạn thấy được.",
+  "Hidden. Tap the eye to see it. Nobody else can.": "Đang ẩn. Chạm vào biểu tượng mắt để xem. Không ai khác thấy được.",
+  "Ghost Pay balances are on the Pay page.": "Số dư Ghost Pay nằm ở trang Pay.",
+  "Activity": "Hoạt động",
+  "Get 10 gBNB + 6,000 gUSD": "Nhận 10 gBNB + 6,000 gUSD",
+  "No activity yet. Your swaps show up here.": "Chưa có hoạt động. Các lần hoán đổi sẽ hiện ở đây."
 }

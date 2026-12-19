@@ -541,10 +541,6 @@
   "Limit #{id}: sell when price {dir} {trig}": "Límite #{id}: vender cuando el precio {dir} {trig}",
   "Your wallet": "Tu billetera",
   "Show amounts": "Ver cantidades",
-  "Only you can see these. Others see gold bars.": "Solo tú puedes verlas. Los demás ven barras doradas.",
-  "Get test tokens": "Obtener tokens de prueba",
-  "Low on test BNB.": "Te queda poco BNB de prueba.",
-  "Top up": "Recargar",
   "limit check": "comprobación de límite",
   "swap": "intercambio",
   "Last batch result": "Resultado del último lote",
@@ -596,5 +592,16 @@
   "example": "ejemplo",
   "Everyone can see this.": "Todo el mundo puede ver esto.",
   "Now nobody can.": "Ahora nadie puede.",
-  "Skip": "Saltar"
+  "Skip": "Saltar",
+  "BSC Testnet · hidden": "BSC Testnet · oculto",
+  "BSC Testnet · public, pays fees": "BSC Testnet · público, paga comisiones",
+  "Get more": "Conseguir más",
+  "Limit check": "Comprobación de límite",
+  "Hidden swap": "Intercambio oculto",
+  "Total at today’s pool price. Only you can see this.": "Total al precio actual del pool. Solo tú puedes verlo.",
+  "Hidden. Tap the eye to see it. Nobody else can.": "Oculto. Toca el ojo para verlo. Nadie más puede.",
+  "Ghost Pay balances are on the Pay page.": "Los saldos de Ghost Pay están en la página Pay.",
+  "Activity": "Actividad",
+  "Get 10 gBNB + 6,000 gUSD": "Obtener 10 gBNB + 6,000 gUSD",
+  "No activity yet. Your swaps show up here.": "Aún no hay actividad. Tus intercambios aparecerán aquí."
 }

@@ -3768,3 +3768,243 @@ header.top .pill {
     max-height: 72px;
   }
 }
+
+/* ---------------------------------------------------------------- wallet panel */
+header.top .pill.acct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  background: var(--field);
+  cursor: pointer;
+}
+.w-ico {
+  display: block;
+  border-radius: 6px;
+}
+.dr-scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fade 0.2s ease-out both;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100vw);
+  padding: 20px 20px 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  animation: slide-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.dr-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dr-addr {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.dr-addr .ico {
+  color: var(--ink-3);
+}
+.dr-addr:hover .ico {
+  color: var(--gold);
+}
+.icon-btn.round {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--ink-2);
+}
+.icon-btn.round:hover {
+  color: var(--gold);
+}
+.dr-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+.dr-total b {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.dr-total b span {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.dr-total .sealed {
+  height: 34px;
+  vertical-align: middle;
+}
+.dr-cap {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.dr-tabs {
+  display: flex;
+  gap: 24px;
+  margin: 22px -20px 0;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dr-tabs button {
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-3);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dr-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--gold);
+  color: var(--ink);
+}
+.dr-body {
+  flex: 1;
+  margin: 0 -20px;
+  padding: 8px 20px 24px;
+  overflow-y: auto;
+}
+.dr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dr-tok,
+.dr-ev {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -10px;
+  padding: 12px 10px;
+  border-radius: 14px;
+}
+.dr-tok:hover {
+  background: var(--field);
+}
+.dr-tok .token {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dr-tok .token i,
+.dr-coin {
+  width: 40px;
+  height: 40px;
+}
+.dr-tok .token i::after {
+  left: 10px;
+  right: 10px;
+  top: 18px;
+}
+.dr-coin {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--gold);
+  font-weight: 700;
+}
+.dr-name,
+.dr-amt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dr-name {
+  flex: 1;
+}
+.dr-amt {
+  justify-items: end;
+  text-align: right;
+}
+.dr-name b,
+.dr-amt b {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dr-name small,
+.dr-amt small {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.dr-amt .revealed {
+  font-family: var(--sans);
+}
+.dr-act {
+  position: absolute;
+  right: 10px;
+  display: none;
+  gap: 6px;
+  padding-left: 16px;
+  background: linear-gradient(90deg, transparent, var(--field) 16px);
+}
+.dr-tok:hover .dr-act,
+.dr-tok:focus-within .dr-act {
+  display: flex;
+}
+.dr-faucet {
+  width: 100%;
+  margin-top: 14px;
+}
+@media (hover: none) {
+  .dr-tok {
+    flex-wrap: wrap;
+  }
+  .dr-act {
+    position: static;
+    display: flex;
+    width: 100%;
+    padding: 0 0 0 52px;
+    background: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .dr-scrim {
+    animation: none;
+  }
+}

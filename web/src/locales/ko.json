@@ -541,10 +541,6 @@
   "Limit #{id}: sell when price {dir} {trig}": "지정가 #{id}: 가격 {dir} {trig}일 때 판매",
   "Your wallet": "내 지갑",
   "Show amounts": "금액 보기",
-  "Only you can see these. Others see gold bars.": "나만 볼 수 있어요. 다른 사람에게는 금색 막대로 보여요.",
-  "Get test tokens": "테스트 토큰 받기",
-  "Low on test BNB.": "테스트 BNB가 부족해요.",
-  "Top up": "충전",
   "limit check": "지정가 확인",
   "swap": "스왑",
   "Last batch result": "지난 배치 결과",
@@ -596,5 +592,16 @@
   "example": "예시",
   "Everyone can see this.": "모두가 이걸 볼 수 있어요.",
   "Now nobody can.": "이제 아무도 못 봐요.",
-  "Skip": "건너뛰기"
+  "Skip": "건너뛰기",
+  "BSC Testnet · hidden": "BSC 테스트넷 · 숨김",
+  "BSC Testnet · public, pays fees": "BSC 테스트넷 · 공개, 수수료용",
+  "Get more": "더 받기",
+  "Limit check": "지정가 확인",
+  "Hidden swap": "숨김 스왑",
+  "Total at today’s pool price. Only you can see this.": "현재 풀 가격 기준 합계. 나만 볼 수 있어요.",
+  "Hidden. Tap the eye to see it. Nobody else can.": "숨겨져 있어요. 눈 아이콘을 눌러 확인하세요. 다른 사람은 못 봐요.",
+  "Ghost Pay balances are on the Pay page.": "Ghost Pay 잔액은 Pay 페이지에 있어요.",
+  "Activity": "활동",
+  "Get 10 gBNB + 6,000 gUSD": "10 gBNB + 6,000 gUSD 받기",
+  "No activity yet. Your swaps show up here.": "아직 활동이 없어요. 스왑하면 여기에 표시돼요."
 }

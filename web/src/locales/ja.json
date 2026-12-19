@@ -541,10 +541,6 @@
   "Limit #{id}: sell when price {dir} {trig}": "指値 #{id}：価格 {dir} {trig} で売る",
   "Your wallet": "あなたのウォレット",
   "Show amounts": "金額を表示",
-  "Only you can see these. Others see gold bars.": "見えるのはあなただけ。他の人には金色のバーに見えます。",
-  "Get test tokens": "テストトークンを受け取る",
-  "Low on test BNB.": "テスト BNB が残りわずかです。",
-  "Top up": "補充",
   "limit check": "指値チェック",
   "swap": "スワップ",
   "Last batch result": "前回のバッチ結果",
@@ -596,5 +592,16 @@
   "example": "例",
   "Everyone can see this.": "これは誰にでも見えます。",
   "Now nobody can.": "今は誰にも見えません。",
-  "Skip": "スキップ"
+  "Skip": "スキップ",
+  "BSC Testnet · hidden": "BSC テストネット · 非公開",
+  "BSC Testnet · public, pays fees": "BSC テストネット · 公開、手数料用",
+  "Get more": "追加で受け取る",
+  "Limit check": "指値チェック",
+  "Hidden swap": "非公開スワップ",
+  "Total at today’s pool price. Only you can see this.": "現在のプール価格での合計。見られるのはあなただけ。",
+  "Hidden. Tap the eye to see it. Nobody else can.": "非公開です。目のアイコンで表示。他の人には見えません。",
+  "Ghost Pay balances are on the Pay page.": "Ghost Pay の残高は Pay ページにあります。",
+  "Activity": "アクティビティ",
+  "Get 10 gBNB + 6,000 gUSD": "10 gBNB + 6,000 gUSD を受け取る",
+  "No activity yet. Your swaps show up here.": "まだアクティビティはありません。スワップするとここに表示されます。"
 }

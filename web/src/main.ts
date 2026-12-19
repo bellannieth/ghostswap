@@ -133,6 +133,8 @@ const S = {
   home: false, // the Home page is open (no hash, or #home)
   start: false, // the Get started page is open (#start)
   nav: false, // mobile menu open
+  drawer: false, // wallet panel open
+  drawerTab: 'tokens' as 'tokens' | 'activity',
 };
 
 const app = document.getElementById('app')!;
@@ -443,7 +445,7 @@ async function refreshMine() {
 // ================================================================ wallet actions
 
 const WALLET_KEY = 'ghostswap:wallet';
-let current: { provider: EIP1193Provider; id: string } | undefined;
+let current: { provider: EIP1193Provider; id: string; icon?: string; name?: string } | undefined;
 
 /**
  * Disconnect: end the Binance QR session, ask wallets that support it (MetaMask and others)
@@ -542,7 +544,7 @@ async function connectWith(o: WalletOption, silent = false) {
     }
     const { wallet, account } = await connectWallet(provider, onPay() ? bscMainnet : chain);
     S.wallet = wallet;
-    current = { provider, id: o.id };
+    current = { provider, id: o.id, icon: o.icon, name: o.name };
     S.account = account;
     try {
       localStorage.setItem(WALLET_KEY, o.id);
@@ -1092,6 +1094,7 @@ function render() {
             : `${moduleHero(track)}${track.live ? liveModule(track) : buildingModule(track)}`;
   app.innerHTML = `<div class="app-shell">
     <div class="page">${header()}<div class="page-body ${S.home ? 'is-home' : ''}">${body}${footer()}</div></div>
+    ${S.drawer && S.account ? drawer() : ''}
   </div>`;
   bind();
   const slot = document.getElementById('home-slot');
@@ -1111,14 +1114,7 @@ function render() {
 /** Top bar: logo, one link per live module, then network, language and wallet. */
 function header() {
   const acct = S.account
-    ? `<span class="acct-wrap"><button class="pill mono acct" data-act="account" aria-haspopup="menu" aria-expanded="${S.menu}" title="${S.account}">${short(S.account)} <span aria-hidden="true">▾</span></button>${
-        S.menu
-          ? `<span class="acct-menu" role="menu">
-              <button role="menuitem" data-act="copyacct">${t('Copy address')}</button>
-              <button role="menuitem" class="danger" data-act="disconnect">${t('Disconnect')}</button>
-            </span>`
-          : ''
-      }</span>`
+    ? `<button class="pill mono acct" data-act="drawer" aria-haspopup="dialog" aria-expanded="${S.drawer}" title="${S.account}">${walletIcon(18)}${short(S.account)}</button>`
     : `<button class="btn" data-act="connect">${t('Connect wallet')}</button>`;
   const link = (href: string, label: string, on: boolean) =>
     `<a href="${href}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
@@ -1176,6 +1172,88 @@ function liveModule(tr: Track) {
 function buildingModule(tr: Track) {
   return `<section class="card"><h2>${t('How it will work')}</h2><ol class="steps">${tr.plan.map((x) => `<li><span>${t(x)}</span></li>`).join('')}</ol></section>
     <p class="notice">${t('Not live yet. When this module ships, it will run here as a real flow, not a simulation.')} <a href="#swap">${t('Try Ghost Swap, which is live')}</a></p>`;
+}
+
+// ---------------------------------------------------------------- wallet panel
+
+function walletIcon(size: number) {
+  const src = current?.icon;
+  return src && /^data:image\/|^https:\/\/|^\/wallets\//.test(src)
+    ? `<img class="w-ico" src="${esc(src)}" alt="" width="${size}" height="${size}" />`
+    : `<img class="w-ico" src="./logo.svg" alt="" width="${size}" height="${size}" />`;
+}
+
+const ICON_COPY = '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>';
+const ICON_POWER = '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>';
+const ICON_EYE = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+const ICON_X = '<path d="M6 6l12 12M18 6L6 18"/>';
+
+/** Your wallet, like a wallet app: address, total, tokens and activity. Amounts stay hidden until you show them. */
+function drawer() {
+  const b0 = S.revealed.get(S.bal0);
+  const b1 = S.revealed.get(S.bal1);
+  const shown = typeof b0 === 'bigint' && typeof b1 === 'bigint';
+  // Total in gUSD at the pool's current price. Test tokens: no dollar value is claimed.
+  const total = shown && S.spot ? (b0 * S.spot) / 10n ** BigInt(DEC) + b1 : undefined;
+  const valueOf = (k: 0 | 1) => {
+    const v = k === 0 ? b0 : b1;
+    if (typeof v !== 'bigint') return '';
+    return k === 0 && S.spot ? `≈ ${fmt((v * S.spot) / 10n ** BigInt(DEC), 2)} gUSD` : '';
+  };
+  const dis = S.busy ? 'disabled' : '';
+  const tokenRow = (k: 0 | 1) => `<li class="dr-tok">
+      <span class="token ${k === 1 ? 'usd' : ''}"><i></i></span>
+      <span class="dr-name"><b>${sym(k)}</b><small>${t('BSC Testnet · hidden')}</small></span>
+      <span class="dr-amt"><b>${sealed(k === 0 ? S.bal0 : S.bal1, 70)}</b><small>${valueOf(k)}</small></span>
+      <span class="dr-act"><button class="btn ghost sm" data-trade="sell${k}">${t('Sell')}</button><button class="btn ghost sm" data-trade="buy${k}">${t('Buy')}</button></span>
+    </li>`;
+  const gasRow = IS_LOCAL
+    ? ''
+    : `<li class="dr-tok">
+      <span class="dr-coin" aria-hidden="true">t</span>
+      <span class="dr-name"><b>tBNB</b><small>${t('BSC Testnet · public, pays fees')}</small></span>
+      <span class="dr-amt"><b>${Number(formatUnits(S.gas, 18)).toFixed(4)}</b><small></small></span>
+      <span class="dr-act"><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Get more')} ↗</a></span>
+    </li>`;
+  const activity = S.myOrders
+    .slice(0, 20)
+    .map((o) => {
+      const st = batchStatus(o);
+      return `<li class="dr-ev"><span class="dr-name"><b>${o.ghostId ? t('Limit check') : t('Hidden swap')}</b><small>${t('Order #{id} · batch #{b}', { id: o.id, b: o.batchId })}</small></span>
+        <span class="dr-amt"><b>${orderLabel(o)}</b>${
+          st.key === 'Ready to claim'
+            ? `<button class="btn sm" data-claim="${o.id}" ${dis}>${t('Claim')}</button>`
+            : `<small>${st.label}</small>`
+        }</span></li>`;
+    })
+    .join('');
+  return `<div class="scrim dr-scrim" data-act="drawer"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${t('Your wallet')}">
+    <div class="dr-top">
+      <button class="dr-addr" data-act="copyacct" title="${t('Copy address')}">${walletIcon(22)}<span class="mono">${short(S.account!)}</span>${icon(ICON_COPY, 16)}</button>
+      <span class="spacer"></span>
+      <button class="icon-btn round" data-act="disconnect" aria-label="${t('Disconnect')}" title="${t('Disconnect')}">${icon(ICON_POWER, 18)}</button>
+      <button class="icon-btn round" data-act="drawer" aria-label="${t('Close')}">${icon(ICON_X, 18)}</button>
+    </div>
+    <div class="dr-total">
+      <b>${total !== undefined ? `${fmt(total, 2)} <span>gUSD</span>` : sealed(undefined, 150)}</b>
+      <button class="icon-btn round" data-act="reveal" ${dis} aria-label="${t('Show amounts')}" title="${t('Show amounts')}">${S.busy === 'reveal' ? '<span class="spin"></span>' : icon(ICON_EYE, 18)}</button>
+    </div>
+    <p class="dr-cap">${shown ? t('Total at today’s pool price. Only you can see this.') : t('Hidden. Tap the eye to see it. Nobody else can.')}</p>
+    ${onPay() ? `<p class="dr-cap">${t('Ghost Pay balances are on the Pay page.')}</p>` : ''}
+    <div class="dr-tabs" role="tablist">
+      <button role="tab" data-dtab="tokens" aria-selected="${S.drawerTab === 'tokens'}">${t('Tokens')}</button>
+      <button role="tab" data-dtab="activity" aria-selected="${S.drawerTab === 'activity'}">${t('Activity')}</button>
+    </div>
+    <div class="dr-body">${
+      S.drawerTab === 'tokens'
+        ? `<ul class="dr-list">${tokenRow(0)}${tokenRow(1)}${gasRow}</ul>
+           <button class="btn ghost dr-faucet" data-act="faucet" ${dis}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Get 10 gBNB + 6,000 gUSD')}</button>`
+        : activity
+          ? `<ul class="dr-list">${activity}</ul>`
+          : `<p class="empty">${historyReady ? t('No activity yet. Your swaps show up here.') : t('Loading orders…')}</p>`
+    }</div>
+  </aside>`;
 }
 
 // ---------------------------------------------------------------- Ghost Swap
@@ -1393,17 +1471,11 @@ function myCard() {
     })
     .join('');
   const lowGas = !IS_LOCAL && S.gas > 0n && S.gas < 2_000_000_000_000_000n;
+  if (!S.myOrders.length && !S.myGhosts.length && historyReady) return '';
   return `<section class="card sw-mine" id="c-mine">
-    <div class="sw-head"><h2>${t('Your wallet')}</h2>
-      <button class="btn ghost sm" data-act="reveal" ${S.busy ? 'disabled' : ''}>${S.busy === 'reveal' ? '<span class="spin"></span>' : ''}${permit ? t('Refresh') : t('Show amounts')}</button></div>
-    <div class="balances">
-      <div class="b"><small>gBNB</small><b>${sealed(S.bal0, 80)}</b></div>
-      <div class="b"><small>gUSD</small><b>${sealed(S.bal1, 80)}</b></div>
-    </div>
-    <p class="hint">${t('Only you can see these. Others see gold bars.')} <button class="linkish" data-act="faucet" ${S.busy ? 'disabled' : ''}>${t('Get test tokens')}</button>${lowGas ? ` · <span style="color:var(--warn)">${t('Low on test BNB.')}</span> <a href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Top up')} ↗</a>` : ''}</p>
     ${
       S.myOrders.length || S.myGhosts.length || !historyReady
-        ? `<div class="sw-head" style="margin-top:18px"><h2>${t('Your orders')}</h2>${
+        ? `<div class="sw-head"><h2>${t('Your orders')}</h2>${
             worthClaiming.length > 1
               ? `<button class="btn sm" data-claimall="${worthClaiming.map((o) => o.id).join(',')}" ${S.busy ? 'disabled' : ''}>${t('Claim all ({n})', { n: worthClaiming.length })}</button>`
               : ''
@@ -1498,13 +1570,14 @@ function bind() {
           .querySelector('[aria-label="' + t('Trade') + '"]')
           ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         document.getElementById('amount')?.focus({ preventScroll: true });
-      } else if (a === 'account') {
-        S.menu = !S.menu;
+      } else if (a === 'drawer') {
+        S.drawer = !S.drawer;
         render();
-      } else if (a === 'disconnect') disconnect();
-      else if (a === 'copyacct' && S.account) {
-        S.menu = false;
-        render();
+        if (S.drawer) document.querySelector<HTMLElement>('.drawer .dr-addr')?.focus();
+      } else if (a === 'disconnect') {
+        S.drawer = false;
+        disconnect();
+      } else if (a === 'copyacct' && S.account) {
         navigator.clipboard.writeText(S.account).then(
           () => toast(t('Address copied.')),
           () => toast(t('Copy this address: {a}', { a: S.account! }), '', 15000),
@@ -1522,6 +1595,24 @@ function bind() {
         S.sellToken = S.sellToken === 0 ? 1 : 0;
         render();
       }
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-dtab]').forEach((el) =>
+    el.addEventListener('click', () => {
+      S.drawerTab = el.dataset.dtab as 'tokens' | 'activity';
+      render();
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-trade]').forEach((el) =>
+    el.addEventListener('click', () => {
+      const v = el.dataset.trade!;
+      const k = Number(v.slice(-1)) as 0 | 1;
+      S.sellToken = v.startsWith('sell') ? k : k === 0 ? 1 : 0;
+      S.tab = 'swap';
+      S.drawer = false;
+      if (location.hash !== '#swap') location.hash = '#swap';
+      else render();
+      document.getElementById('amount')?.focus();
     }),
   );
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
@@ -1652,8 +1743,9 @@ async function boot() {
     }
   });
   document.addEventListener('keydown', (e) => {
-    if ((S.menu || S.langMenu) && e.key === 'Escape') {
+    if ((S.menu || S.langMenu || S.drawer) && e.key === 'Escape') {
       S.menu = false;
+      S.drawer = false;
       S.langMenu = false;
       render();
     }
