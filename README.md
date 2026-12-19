@@ -2,13 +2,13 @@
 
 **One app for private finance on BNB Chain.** Each module does one private thing well. The sidebar lists them all:
 
-| Module           | What it does                                                            | Built with | Status                  |
-| ---------------- | ----------------------------------------------------------------------- | ---------- | ----------------------- |
-| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE   | **Live on BSC Testnet** |
-| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE   | **Live on BSC Testnet** |
-| **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay   | **Live on BNB Chain**   |
-| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet         | Nym        | Building                |
-| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Flap       | Building                |
+| Module           | What it does                                                            | Built with  | Status                  |
+| ---------------- | ----------------------------------------------------------------------- | ----------- | ----------------------- |
+| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE    | **Live on BSC Testnet** |
+| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE    | **Live on BSC Testnet** |
+| **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay    | **Live on BNB Chain**   |
+| Ghost Route      | Sends every request the app makes to BNB Chain through a mixnet         | Nym         | Building                |
+| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Zama + Flap | Built, not yet deployed |
 
 Ghost Swap and Ghost Launch run on BSC Testnet with test tokens. Ghost Pay runs on BNB Chain mainnet through AnomaPay
 and moves real tokens, so start with a small amount. Modules marked Building are not simulated: they show how they will
@@ -20,17 +20,24 @@ work until the real flow ships.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
   The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
-- **English and 中文**: switch in the header. Chinese is picked automatically for Chinese-language browsers, and
-  `npm run i18n:check` (run in CI) fails if any string is missing a translation.
+- **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
+  The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
+  (run in CI) fails if any string is missing from any language.
+- **Learn by doing**: the home page shows what a public chain reveals next to what Ghost Agent seals, walks through one
+  order step by step as you scroll, and **Get started** sets you up one question at a time. Every step ticks off from
+  real wallet state, never from a simulation. Motion is off for visitors who ask for reduced motion.
 
 ## Contracts
 
-| Contract                                                 | Purpose                                                                                                                                            |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`GhostPool.sol`](contracts/GhostPool.sol)               | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims                                                                  |
-| [`GhostToken.sol`](contracts/GhostToken.sol)             | Confidential test token: encrypted balances, operators, faucet                                                                                     |
-| [`GhostLaunch.sol`](contracts/GhostLaunch.sol)           | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations, and a Ghost Swap pool seeded at the sale price on success |
-| [`GhostPoolFactory.sol`](contracts/GhostPoolFactory.sol) | Deploys the Ghost Swap pool for each successful launch (kept separate for the 24 KB size limit)                                                    |
+| Contract                                                   | Purpose                                                                                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`GhostPool.sol`](contracts/GhostPool.sol)                 | Batches, ghost orders, KMS-verified settlement, constant-product reserves, claims                                                                  |
+| [`GhostToken.sol`](contracts/GhostToken.sol)               | Confidential test token: encrypted balances, operators, faucet                                                                                     |
+| [`GhostLaunch.sol`](contracts/GhostLaunch.sol)             | Sealed-bid launches: encrypted bids and caps, KMS-verified total, encrypted allocations, and a Ghost Swap pool seeded at the sale price on success |
+| [`GhostPoolFactory.sol`](contracts/GhostPoolFactory.sol)   | Deploys the Ghost Swap pool for each successful launch (kept separate for the 24 KB size limit)                                                    |
+| [`GhostBNB.sol`](contracts/GhostBNB.sol)                   | Confidential wrapped BNB: encrypted balances, proof-checked unwraps                                                                                |
+| [`GhostRaise.sol`](contracts/GhostRaise.sol)               | Flap Pool Launch Launcher with sealed contributions; hands the whole raise to Flap as pool liquidity                                               |
+| [`GhostRaiseFactory.sol`](contracts/GhostRaiseFactory.sol) | Flap Launcher factory that Flap's Portal calls to create each raise                                                                                |
 
 Deployed addresses are in [`web/public/deployments/97.json`](web/public/deployments) and linked in the site footer.
 
@@ -97,6 +104,16 @@ replace an older launchpad:
 ```bash
 npm run deploy:launch:bscTestnet
 ```
+
+To add Ghost Raise (GhostBNB and the Flap Launcher factory, pointed at Flap's Pool Launch Portal):
+
+```bash
+npm run deploy:raise:bscTestnet
+```
+
+Flap must then enable the printed factory address on its Portal before raises can launch. Until the deployment file
+has a `raiseFactory`, the site keeps Ghost Raise marked as Building. Locally, `npm run deploy:raise:local` (after
+`npm run deploy:local`) deploys a mock Portal and enables the factory, so the whole flow works offline.
 
 This writes `web/public/deployments/97.json`, which the website reads. Use a fresh wallet that holds only testnet
 tBNB. Never use a wallet with real funds for deployment keys.

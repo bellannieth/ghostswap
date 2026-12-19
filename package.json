@@ -34,6 +34,8 @@
     "deploy:bscTestnet": "hardhat run scripts/deploy.ts --network bscTestnet",
     "deploy:launch:bscTestnet": "hardhat run scripts/deploy-launch.ts --network bscTestnet",
     "keeper": "node keeper/run.ts",
+    "deploy:raise:local": "hardhat run scripts/deploy-raise.ts --network localhost",
+    "deploy:raise:bscTestnet": "hardhat run scripts/deploy-raise.ts --network bscTestnet",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

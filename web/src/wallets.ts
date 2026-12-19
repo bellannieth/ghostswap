@@ -72,7 +72,8 @@ async function binanceQrProvider(): Promise<EIP1193Provider> {
     chainId: chain.id,
     rpc: { [chain.id]: BSC_TESTNET_RPCS[0] },
     showQrCodeModal: true,
-    lng: lang === 'zh' ? 'zh-CN' : 'en',
+    // The Binance modal knows these; others fall back to English.
+    lng: ({ zh: 'zh-CN', 'zh-TW': 'zh-TW', es: 'es-ES', vi: 'vi-VN' } as Record<string, string>)[lang] ?? 'en',
   });
   binanceQr = p as unknown as EIP1193Provider;
   return binanceQr;
