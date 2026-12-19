@@ -189,6 +189,13 @@ up each launch's pool as soon as it exists. It uses only functions anyone may ca
 checked against the KMS proof, so running one needs no trust: it spends gas, nothing else. If it stops, anyone can
 still close a batch or a launch from the website.
 
+### 4.6 Planned: handing off to OpenFour
+
+A planned next step, not built yet: after a sealed sale closes, the launch creates its token on OpenFour, Four.meme's
+modular launch engine, through a Preset whose only new module is a fixed-price curve set to the public clearing price.
+Bids stay sealed in Ghost Launch; OpenFour only sees the public result. Later buyers pay the same price the bidders
+paid until the token moves to PancakeSwap. Design, limits and misuse risks: `docs/openfour.md` in the repository.
+
 ## 5. Ghost Pay: private payments with AnomaPay
 
 ### 5.1 Problem

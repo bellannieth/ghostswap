@@ -16,6 +16,8 @@ work until the real flow ships.
 
 **How it works, what stays private and the limits of each module: [WHITEPAPER.md](WHITEPAPER.md).**
 
+**Ghost Launch on OpenFour (Four.meme's launch engine), planned integration path: [docs/openfour.md](docs/openfour.md).**
+
 **Live demo: https://useghostagent.xyz** on **BSC Testnet**, with test tokens (gBNB, gUSD) from a built-in faucet.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
