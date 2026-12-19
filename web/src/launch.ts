@@ -168,6 +168,58 @@ export function createLaunchModule(ctx: LaunchCtx) {
     L.loaded = true;
   }
 
+  // ------------------------------------------------------------ holdings (for the wallet panel)
+
+  type Holding = { id: bigint; token: Address; symbol: string; name: string; handle: Hex };
+  let holdings: Holding[] = [];
+  let holdingsFor: string | undefined;
+
+  /** Tokens from launches that succeeded and that this wallet holds an encrypted balance of. */
+  async function refreshHoldings() {
+    const pad = lp();
+    const me = ctx.account();
+    if (!pad || !me) return;
+    if (!L.launches.length) {
+      const count = await publicClient.readContract({ address: pad, abi: GhostLaunchAbi, functionName: 'launchCount' });
+      const ids: bigint[] = [];
+      for (let i = count - 1n; i >= 0n && ids.length < 20; i--) ids.push(i);
+      L.launches = await Promise.all(ids.map(readLaunch));
+    }
+    const done = L.launches.filter((l) => l.state === 2);
+    const handles = await Promise.all(
+      done.map(
+        (l) =>
+          publicClient.readContract({
+            address: l.token,
+            abi: GhostTokenAbi,
+            functionName: 'confidentialBalanceOf',
+            args: [me],
+          }) as Promise<Hex>,
+      ),
+    );
+    holdings = done
+      .map((l, i) => ({ id: l.id, token: l.token, symbol: l.symbol, name: l.name, handle: handles[i] }))
+      .filter((h) => !isZero(h.handle));
+    holdingsFor = me.toLowerCase();
+  }
+
+  /** Decrypt every held launch token for the owner. One signature covers them for 7 days. */
+  async function revealHoldings() {
+    const todo = holdings.filter((h) => !ctx.revealed.has(h.handle));
+    if (!todo.length) return;
+    const p = await permitFor(todo.map((h) => h.token));
+    const fhe = await getFhevm(ctx.dep()!);
+    for (const h of todo) {
+      const vals = await fhe.decryptValues({
+        encryptedValues: [h.handle],
+        contractAddress: h.token,
+        transportKeyPair: p.keyPair,
+        signedPermit: p.permit,
+      });
+      ctx.revealed.set(h.handle, BigInt(vals[0]?.value as bigint | number | string));
+    }
+  }
+
   async function readPool(pool: Address) {
     const [reserve0, reserve1, batch] = await Promise.all([
       publicClient.readContract({ address: pool, abi: GhostPoolAbi, functionName: 'reserve0' }),
@@ -632,5 +684,18 @@ export function createLaunchModule(ctx: LaunchCtx) {
     document.getElementById('l-name')?.focus({ preventScroll: true });
   }
 
-  return { refresh, appView, bind, tick, scrollToCreate };
+  return {
+    refresh,
+    appView,
+    bind,
+    tick,
+    scrollToCreate,
+    refreshHoldings,
+    revealHoldings,
+    holdings: () => (holdingsFor === ctx.account()?.toLowerCase() ? holdings : []),
+    /** Open this launch on the Launch page. */
+    select(id: bigint) {
+      L.sel = id;
+    },
+  };
 }

@@ -939,6 +939,19 @@ function revealAll() {
   ]);
 }
 
+/** The wallet panel's eye: swap balances and orders, then any Launch tokens you hold. */
+async function revealWallet() {
+  await revealAll();
+  if (!Launch.holdings().length) return;
+  await busy('dreveal', async () => {
+    try {
+      await Launch.revealHoldings();
+    } catch (e) {
+      toast(t("Couldn't decrypt: {e}", { e: esc(errMsg(e)) }), 'err', 9000);
+    }
+  });
+}
+
 // ================================================================ Ghost Launch
 
 const Launch = createLaunchModule({
@@ -1215,6 +1228,16 @@ function drawer() {
       <span class="dr-amt"><b>${Number(formatUnits(S.gas, 18)).toFixed(4)}</b><small></small></span>
       <span class="dr-act"><a class="btn ghost sm" href="${TBNB_BOT}" target="_blank" rel="noopener">${t('Get more')} ↗</a></span>
     </li>`;
+  const launchRows = Launch.holdings()
+    .map(
+      (h) => `<li class="dr-tok">
+      <span class="dr-coin" aria-hidden="true">${esc(h.symbol.slice(0, 1))}</span>
+      <span class="dr-name"><b>${esc(h.symbol)}</b><small>${t('Ghost Launch · hidden')}</small></span>
+      <span class="dr-amt"><b>${sealed(h.handle, 70)}</b><small>${esc(h.name)}</small></span>
+      <span class="dr-act"><button class="btn ghost sm" data-lview="${h.id}">${t('View launch')}</button></span>
+    </li>`,
+    )
+    .join('');
   const activity = S.myOrders
     .slice(0, 20)
     .map((o) => {
@@ -1237,9 +1260,9 @@ function drawer() {
     </div>
     <div class="dr-total">
       <b>${total !== undefined ? `${fmt(total, 2)} <span>gUSD</span>` : sealed(undefined, 150)}</b>
-      <button class="icon-btn round" data-act="reveal" ${dis} aria-label="${t('Show amounts')}" title="${t('Show amounts')}">${S.busy === 'reveal' ? '<span class="spin"></span>' : icon(ICON_EYE, 18)}</button>
+      <button class="icon-btn round" data-act="dreveal" ${dis} aria-label="${t('Show amounts')}" title="${t('Show amounts')}">${S.busy === 'reveal' || S.busy === 'dreveal' ? '<span class="spin"></span>' : icon(ICON_EYE, 18)}</button>
     </div>
-    <p class="dr-cap">${shown ? t('Total at today’s pool price. Only you can see this.') : t('Hidden. Tap the eye to see it. Nobody else can.')}</p>
+    <p class="dr-cap">${shown ? t('gBNB and gUSD at today’s pool price. Only you can see this.') : t('Hidden. Tap the eye to see it. Nobody else can.')}</p>
     ${onPay() ? `<p class="dr-cap">${t('Ghost Pay balances are on the Pay page.')}</p>` : ''}
     <div class="dr-tabs" role="tablist">
       <button role="tab" data-dtab="tokens" aria-selected="${S.drawerTab === 'tokens'}">${t('Tokens')}</button>
@@ -1247,7 +1270,7 @@ function drawer() {
     </div>
     <div class="dr-body">${
       S.drawerTab === 'tokens'
-        ? `<ul class="dr-list">${tokenRow(0)}${tokenRow(1)}${gasRow}</ul>
+        ? `<ul class="dr-list">${tokenRow(0)}${tokenRow(1)}${launchRows}${gasRow}</ul>
            <button class="btn ghost dr-faucet" data-act="faucet" ${dis}>${S.busy === 'faucet' ? '<span class="spin"></span>' : ''}${t('Get 10 gBNB + 6,000 gUSD')}</button>`
         : activity
           ? `<ul class="dr-list">${activity}</ul>`
@@ -1563,6 +1586,7 @@ function bind() {
       else if (a === 'ghost') placeGhost();
       else if (a === 'close') closeAndSettle();
       else if (a === 'reveal') revealAll();
+      else if (a === 'dreveal') revealWallet();
       else if (a === 'cta') {
         if (S.track === 'launch') return Launch.scrollToCreate();
         if (S.track === 'raise') return Raise.scrollToCreate();
@@ -1573,7 +1597,13 @@ function bind() {
       } else if (a === 'drawer') {
         S.drawer = !S.drawer;
         render();
-        if (S.drawer) document.querySelector<HTMLElement>('.drawer .dr-addr')?.focus();
+        if (S.drawer) {
+          document.querySelector<HTMLElement>('.drawer .dr-addr')?.focus();
+          Launch.refreshHoldings().then(
+            () => S.drawer && render(),
+            () => {},
+          );
+        }
       } else if (a === 'disconnect') {
         S.drawer = false;
         disconnect();
@@ -1601,6 +1631,14 @@ function bind() {
     el.addEventListener('click', () => {
       S.drawerTab = el.dataset.dtab as 'tokens' | 'activity';
       render();
+    }),
+  );
+  app.querySelectorAll<HTMLElement>('[data-lview]').forEach((el) =>
+    el.addEventListener('click', () => {
+      Launch.select(BigInt(el.dataset.lview!));
+      S.drawer = false;
+      if (location.hash !== '#launch') location.hash = '#launch';
+      else render();
     }),
   );
   app.querySelectorAll<HTMLElement>('[data-trade]').forEach((el) =>

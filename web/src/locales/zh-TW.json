@@ -598,10 +598,12 @@
   "Get more": "取得更多",
   "Limit check": "限價檢查",
   "Hidden swap": "隱藏兌換",
-  "Total at today’s pool price. Only you can see this.": "按目前池價格計算的總額。只有你能看到。",
   "Hidden. Tap the eye to see it. Nobody else can.": "已隱藏。點眼睛圖示查看，別人看不到。",
   "Ghost Pay balances are on the Pay page.": "Ghost Pay 餘額在 Pay 頁面。",
   "Activity": "動態",
   "Get 10 gBNB + 6,000 gUSD": "領取 10 gBNB + 6,000 gUSD",
-  "No activity yet. Your swaps show up here.": "還沒有動態。你的兌換會顯示在這裡。"
+  "No activity yet. Your swaps show up here.": "還沒有動態。你的兌換會顯示在這裡。",
+  "Ghost Launch · hidden": "Ghost Launch · 隱藏",
+  "View launch": "查看發行",
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "按目前池價格計算的 gBNB 和 gUSD。只有你能看到。"
 }

@@ -598,10 +598,12 @@
   "Get more": "Nhận thêm",
   "Limit check": "Kiểm tra giới hạn",
   "Hidden swap": "Hoán đổi ẩn",
-  "Total at today’s pool price. Only you can see this.": "Tổng theo giá pool hiện tại. Chỉ bạn thấy được.",
   "Hidden. Tap the eye to see it. Nobody else can.": "Đang ẩn. Chạm vào biểu tượng mắt để xem. Không ai khác thấy được.",
   "Ghost Pay balances are on the Pay page.": "Số dư Ghost Pay nằm ở trang Pay.",
   "Activity": "Hoạt động",
   "Get 10 gBNB + 6,000 gUSD": "Nhận 10 gBNB + 6,000 gUSD",
-  "No activity yet. Your swaps show up here.": "Chưa có hoạt động. Các lần hoán đổi sẽ hiện ở đây."
+  "No activity yet. Your swaps show up here.": "Chưa có hoạt động. Các lần hoán đổi sẽ hiện ở đây.",
+  "Ghost Launch · hidden": "Ghost Launch · ẩn",
+  "View launch": "Xem đợt ra mắt",
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB và gUSD theo giá pool hiện tại. Chỉ bạn thấy được."
 }

@@ -598,10 +598,12 @@
   "Get more": "追加で受け取る",
   "Limit check": "指値チェック",
   "Hidden swap": "非公開スワップ",
-  "Total at today’s pool price. Only you can see this.": "現在のプール価格での合計。見られるのはあなただけ。",
   "Hidden. Tap the eye to see it. Nobody else can.": "非公開です。目のアイコンで表示。他の人には見えません。",
   "Ghost Pay balances are on the Pay page.": "Ghost Pay の残高は Pay ページにあります。",
   "Activity": "アクティビティ",
   "Get 10 gBNB + 6,000 gUSD": "10 gBNB + 6,000 gUSD を受け取る",
-  "No activity yet. Your swaps show up here.": "まだアクティビティはありません。スワップするとここに表示されます。"
+  "No activity yet. Your swaps show up here.": "まだアクティビティはありません。スワップするとここに表示されます。",
+  "Ghost Launch · hidden": "Ghost Launch · 非公開",
+  "View launch": "ローンチを見る",
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "現在のプール価格での gBNB と gUSD。見られるのはあなただけ。"
 }

@@ -598,10 +598,12 @@
   "Get more": "Conseguir más",
   "Limit check": "Comprobación de límite",
   "Hidden swap": "Intercambio oculto",
-  "Total at today’s pool price. Only you can see this.": "Total al precio actual del pool. Solo tú puedes verlo.",
   "Hidden. Tap the eye to see it. Nobody else can.": "Oculto. Toca el ojo para verlo. Nadie más puede.",
   "Ghost Pay balances are on the Pay page.": "Los saldos de Ghost Pay están en la página Pay.",
   "Activity": "Actividad",
   "Get 10 gBNB + 6,000 gUSD": "Obtener 10 gBNB + 6,000 gUSD",
-  "No activity yet. Your swaps show up here.": "Aún no hay actividad. Tus intercambios aparecerán aquí."
+  "No activity yet. Your swaps show up here.": "Aún no hay actividad. Tus intercambios aparecerán aquí.",
+  "Ghost Launch · hidden": "Ghost Launch · oculto",
+  "View launch": "Ver lanzamiento",
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "gBNB y gUSD al precio actual del pool. Solo tú puedes verlo."
 }

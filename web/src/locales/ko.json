@@ -598,10 +598,12 @@
   "Get more": "더 받기",
   "Limit check": "지정가 확인",
   "Hidden swap": "숨김 스왑",
-  "Total at today’s pool price. Only you can see this.": "현재 풀 가격 기준 합계. 나만 볼 수 있어요.",
   "Hidden. Tap the eye to see it. Nobody else can.": "숨겨져 있어요. 눈 아이콘을 눌러 확인하세요. 다른 사람은 못 봐요.",
   "Ghost Pay balances are on the Pay page.": "Ghost Pay 잔액은 Pay 페이지에 있어요.",
   "Activity": "활동",
   "Get 10 gBNB + 6,000 gUSD": "10 gBNB + 6,000 gUSD 받기",
-  "No activity yet. Your swaps show up here.": "아직 활동이 없어요. 스왑하면 여기에 표시돼요."
+  "No activity yet. Your swaps show up here.": "아직 활동이 없어요. 스왑하면 여기에 표시돼요.",
+  "Ghost Launch · hidden": "Ghost Launch · 숨김",
+  "View launch": "출시 보기",
+  "gBNB and gUSD at today’s pool price. Only you can see this.": "현재 풀 가격 기준 gBNB와 gUSD. 나만 볼 수 있어요."
 }
