@@ -24,6 +24,10 @@ export type Deployment = {
   startBlock: number;
   batchSeconds: number;
   launchpad?: Address; // Ghost Launch, bids paid in token1 (gUSD)
+  gwbnb?: Address; // GhostBNB, confidential wrapped native BNB (Ghost Raise contributions)
+  raiseFactory?: Address; // GhostRaiseFactory, a Flap Pool Launch Launcher factory
+  flapPortal?: Address; // Flap Pool Launch Portal (a mock on a local node)
+  flapTokenImpl?: Address; // Flap tax token implementation; token addresses are its clones
   fhevmChain?: unknown; // only for a local cleartext node
 };
 

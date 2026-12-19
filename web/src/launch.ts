@@ -4,8 +4,9 @@ import { type Address, type Hex, type WalletClient, parseUnits } from 'viem';
 
 import { GhostLaunchAbi } from './abi/GhostLaunch';
 import { GhostTokenAbi } from './abi/GhostToken';
-import { CHAIN_ID, type Deployment, getFhevm, publicClient } from './chain';
+import { type Deployment, getFhevm, publicClient } from './chain';
 import { t } from './i18n';
+import { createPermits } from './permits';
 
 export type LaunchCtx = {
   dep(): Deployment | undefined;
@@ -295,64 +296,13 @@ export function createLaunchModule(ctx: LaunchCtx) {
 
   // ------------------------------------------------------------ private view
 
-  type Permit = { keyPair: unknown; permit: unknown; expires: number };
-  const permits = new Map<string, Permit>();
-
-  async function permitFor(contracts: Address[]): Promise<Permit> {
-    const me = ctx.account()!.toLowerCase();
-    const list = [...new Set(contracts.map((c) => c.toLowerCase()))].sort();
-    const key = `ghostagent:launchpermit:${CHAIN_ID}:${me}:${list.join(',')}`;
-    const fhe = await getFhevm(ctx.dep()!);
-    const cached = permits.get(key);
-    if (cached && cached.expires * 1000 > Date.now()) return cached;
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const p = JSON.parse(raw) as Permit;
-        if (p.expires * 1000 > Date.now()) {
-          const parsed = {
-            keyPair: await fhe.parseTransportKeyPair(p.keyPair as never),
-            permit: await fhe.parseSignedDecryptionPermit(p.permit as never),
-            expires: p.expires,
-          };
-          permits.set(key, parsed);
-          return parsed;
-        }
-      }
-    } catch {
-      /* fall through and sign a new one */
-    }
-    const keyPair = await fhe.generateTransportKeyPair();
-    const start = Math.floor(Date.now() / 1000) - 60;
-    const duration = 7 * 86400;
-    ctx.toast(
-      t('Sign the message in your wallet. It is free and lets only you read your encrypted values for 7 days.'),
-    );
-    const signed = await fhe.signDecryptionPermit({
-      contractAddresses: list,
-      startTimestamp: start,
-      durationSeconds: duration,
-      signerAddress: ctx.account()!,
-      signer: ctx.wallet()!,
-      transportKeyPair: keyPair,
-    });
-    const p = { keyPair, permit: signed, expires: start + duration };
-    permits.set(key, p);
-    try {
-      const store = {
-        keyPair: await fhe.serializeTransportKeyPair({ transportKeyPair: keyPair }),
-        permit: await fhe.serializeSignedDecryptionPermit({ signedPermit: signed }),
-        expires: p.expires,
-      };
-      localStorage.setItem(
-        key,
-        JSON.stringify(store, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
-      );
-    } catch {
-      /* storage is a convenience only */
-    }
-    return p;
-  }
+  const permitFor = createPermits({
+    prefix: 'ghostagent:launchpermit',
+    dep: ctx.dep,
+    account: ctx.account,
+    wallet: ctx.wallet,
+    toast: (m) => ctx.toast(m),
+  });
 
   const isZero = (h?: Hex) => !h || /^0x0*$/.test(h);
 

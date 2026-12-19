@@ -33,6 +33,8 @@
     "deploy:local": "BATCH_SECONDS=20 hardhat run scripts/deploy.ts --network localhost",
     "deploy:bscTestnet": "hardhat run scripts/deploy.ts --network bscTestnet",
     "deploy:launch:bscTestnet": "hardhat run scripts/deploy-launch.ts --network bscTestnet",
+    "deploy:raise:local": "hardhat run scripts/deploy-raise.ts --network localhost",
+    "deploy:raise:bscTestnet": "hardhat run scripts/deploy-raise.ts --network bscTestnet",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
