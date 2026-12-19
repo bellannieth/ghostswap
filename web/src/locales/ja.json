@@ -501,7 +501,6 @@
   "BNB faucet": "BNB フォーセット",
   "How each module works, what stays hidden, and the limits.": "各モジュールの仕組み、隠れるもの、そして制限。",
   "Runs in your browser": "ブラウザで動作",
-  "BSC Testnet, free tokens": "BSC テストネット、無料トークン",
   "Add test BNB to continue": "続けるにはテスト BNB を追加",
   "Get free test tokens": "無料テストトークンを受け取る",
   "Enter an amount": "数量を入力",
@@ -609,5 +608,7 @@
   "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "受け取るには最低 {n} tBNB が必要です。ネットワーク手数料に使われます。保有: {b}。",
   "Hold at least {n} tBNB to claim. You have {b}.": "受け取るには最低 {n} tBNB が必要です。保有: {b}。",
   "Hold at least {n} tBNB to claim. It pays the network fee.": "受け取るには最低 {n} tBNB が必要です。ネットワーク手数料に使われます。",
-  "Get tBNB": "tBNB を入手"
+  "Get tBNB": "tBNB を入手",
+  "Test tokens. They have no real value.": "テスト用トークンです。実際の価値はありません。",
+  "Real tokens. Start with a small amount.": "本物のトークンです。少額から始めてください。"
 }

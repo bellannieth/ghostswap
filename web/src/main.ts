@@ -1153,6 +1153,7 @@ function render() {
   app.innerHTML = `<div class="app-shell">
     <div class="page">${header()}<div class="page-body ${S.home ? 'is-home' : ''}">${body}${footer()}</div></div>
     ${S.drawer && S.account ? drawer() : ''}
+    ${netNote()}
   </div>`;
   bind();
   const slot = document.getElementById('home-slot');
@@ -1170,6 +1171,30 @@ function render() {
 }
 
 /** Top bar: logo, one link per live module, then network, language and wallet. */
+// Which network a page runs on, as a small floating note instead of a header badge. Shown on pages that send
+// transactions (testnet modules and Pay on mainnet); dismissable, and stays dismissed for the browser session.
+const NET_NOTE_KEY = 'ghostagent:netnote:';
+const netSeen = new Set<string>();
+function netHidden(kind: string) {
+  try {
+    return sessionStorage.getItem(NET_NOTE_KEY + kind) === '1';
+  } catch {
+    return false;
+  }
+}
+function netNote() {
+  const tr = trackById(S.track);
+  if (!inModule() || S.error || !tr?.live || tr.id === 'route') return '';
+  const kind = onPay() ? 'main' : IS_LOCAL ? 'local' : 'test';
+  if (netHidden(kind)) return '';
+  const first = !netSeen.has(kind);
+  netSeen.add(kind);
+  const name = kind === 'main' ? t('BNB Chain') : kind === 'local' ? t('Local node') : t('BSC Testnet');
+  const note =
+    kind === 'main' ? t('Real tokens. Start with a small amount.') : t('Test tokens. They have no real value.');
+  return `<aside class="net-note ${kind} ${first ? 'in' : ''}" role="status"><span class="dot" aria-hidden="true"></span><span class="nn-text"><b>${name}</b><small>${note}</small></span><button class="x" data-act="netclose" data-net="${kind}" aria-label="${t('Close')}">${icon(ICON_X, 14)}</button></aside>`;
+}
+
 function header() {
   const acct = S.account
     ? `<button class="pill mono acct" data-act="drawer" aria-haspopup="dialog" aria-expanded="${S.drawer}" title="${S.account}">${walletIcon(18)}${short(S.account)}</button>`
@@ -1184,7 +1209,6 @@ function header() {
     <nav class="topnav" aria-label="${t('Modules')}">${mods}${link('#docs', t('Docs'), S.docs)}</nav>
     <span class="spacer"></span>
     ${Route.pill()}
-    <span class="pill net ${onPay() ? 'main' : ''}"><span class="dot"></span><span class="net-name">${onPay() ? t('BNB Chain') : IS_LOCAL ? t('Local node') : t('BSC Testnet')}</span></span>
     <span class="lang-wrap"><button class="icon-btn lang" data-act="lang" aria-label="${t('Switch language')}" aria-haspopup="menu" aria-expanded="${S.langMenu}">${icon(ICON_GLOBE)}<span class="lang-name">${LANGS.find((l) => l.id === lang)!.name}</span></button>${
       S.langMenu
         ? `<span class="lang-menu" role="menu">${LANGS.map(
@@ -1215,7 +1239,7 @@ function moduleHero(tr: Track) {
   return `<section class="module-hero">
     <h1>${esc(tr.module)}</h1>
     <p>${t(tr.pitch)}</p>
-    <div class="mh-meta"><span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.id === 'route' ? t('Runs in your browser') : tr.mainnet ? t('BNB Chain') : t('BSC Testnet, free tokens')}</span>${cta}</div>
+    <div class="mh-meta"><span class="tr-status ${tr.live ? 'live' : ''}">${!tr.live ? t('Building') : tr.id === 'route' ? t('Runs in your browser') : tr.mainnet ? t('Real tokens') : t('Free test tokens')}</span>${cta}</div>
   </section>`;
 }
 
@@ -1651,6 +1675,13 @@ function bind() {
             () => {},
           );
         }
+      } else if (a === 'netclose') {
+        try {
+          sessionStorage.setItem(NET_NOTE_KEY + (el.dataset.net ?? ''), '1');
+        } catch {
+          /* storage unavailable: it stays closed until the next render */
+        }
+        el.closest('.net-note')?.remove();
       } else if (a === 'disconnect') {
         S.drawer = false;
         disconnect();

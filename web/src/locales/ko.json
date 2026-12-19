@@ -501,7 +501,6 @@
   "BNB faucet": "BNB 파우셋",
   "How each module works, what stays hidden, and the limits.": "각 모듈의 작동 방식, 숨겨지는 것, 그리고 한계.",
   "Runs in your browser": "브라우저에서 실행",
-  "BSC Testnet, free tokens": "BSC 테스트넷, 무료 토큰",
   "Add test BNB to continue": "계속하려면 테스트 BNB를 추가하세요",
   "Get free test tokens": "무료 테스트 토큰 받기",
   "Enter an amount": "수량 입력",
@@ -609,5 +608,7 @@
   "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "받으려면 최소 {n} tBNB가 필요해요. 네트워크 수수료로 쓰여요. 보유: {b}.",
   "Hold at least {n} tBNB to claim. You have {b}.": "받으려면 최소 {n} tBNB가 필요해요. 보유: {b}.",
   "Hold at least {n} tBNB to claim. It pays the network fee.": "받으려면 최소 {n} tBNB가 필요해요. 네트워크 수수료로 쓰여요.",
-  "Get tBNB": "tBNB 받기"
+  "Get tBNB": "tBNB 받기",
+  "Test tokens. They have no real value.": "테스트 토큰이며 실제 가치는 없습니다.",
+  "Real tokens. Start with a small amount.": "실제 토큰입니다. 적은 금액으로 시작하세요."
 }

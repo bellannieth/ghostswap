@@ -501,7 +501,6 @@
   "BNB faucet": "Vòi BNB",
   "How each module works, what stays hidden, and the limits.": "Cách từng mô-đun hoạt động, những gì được ẩn và giới hạn.",
   "Runs in your browser": "Chạy trong trình duyệt của bạn",
-  "BSC Testnet, free tokens": "BSC Testnet, token miễn phí",
   "Add test BNB to continue": "Thêm BNB thử nghiệm để tiếp tục",
   "Get free test tokens": "Nhận token thử nghiệm miễn phí",
   "Enter an amount": "Nhập số lượng",
@@ -609,5 +608,7 @@
   "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "Cần ít nhất {n} tBNB để nhận. Dùng để trả phí mạng. Bạn có {b}.",
   "Hold at least {n} tBNB to claim. You have {b}.": "Cần ít nhất {n} tBNB để nhận. Bạn có {b}.",
   "Hold at least {n} tBNB to claim. It pays the network fee.": "Cần ít nhất {n} tBNB để nhận. Dùng để trả phí mạng.",
-  "Get tBNB": "Nhận tBNB"
+  "Get tBNB": "Nhận tBNB",
+  "Test tokens. They have no real value.": "Token thử nghiệm. Không có giá trị thật.",
+  "Real tokens. Start with a small amount.": "Token thật. Hãy bắt đầu với số tiền nhỏ."
 }

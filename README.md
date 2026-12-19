@@ -1,14 +1,14 @@
 # Ghost Agent
 
-**One app for private finance on BNB Chain.** Each module does one private thing well. The sidebar lists them all:
+**One app for private finance on BNB Chain.** Each module does one private thing well. The top menu lists the live ones:
 
-| Module           | What it does                                                            | Built with  | Status                  |
-| ---------------- | ----------------------------------------------------------------------- | ----------- | ----------------------- |
-| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE    | **Live on BSC Testnet** |
-| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE    | **Live on BSC Testnet** |
-| **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay    | **Live on BNB Chain**   |
-| **Ghost Route**  | Sends every request the app makes to BNB Chain through a mixnet         | Nym         | **Live in the browser** |
-| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Zama + Flap | Built, not yet deployed |
+| Module           | What it does                                                            | Built with  | Status                                                 |
+| ---------------- | ----------------------------------------------------------------------- | ----------- | ------------------------------------------------------ |
+| **Ghost Swap**   | Encrypted swaps in sealed batches, plus hidden stop-loss orders         | Zama FHE    | **Live on BSC Testnet**                                |
+| **Ghost Launch** | Fair meme launches with sealed bids and one price for everyone          | Zama FHE    | **Live on BSC Testnet**                                |
+| **Ghost Pay**    | Private payments: shield once, then pay without showing who or how much | AnomaPay    | **Live on BNB Chain**                                  |
+| **Ghost Route**  | Sends every request the app makes to BNB Chain through a mixnet         | Nym         | **Live in the browser**                                |
+| Ghost Raise      | Private fundraising: contributions stay hidden until the raise closes   | Zama + Flap | Deployed on BSC Testnet; waiting for Flap to enable it |
 
 Ghost Swap and Ghost Launch run on BSC Testnet with test tokens. Ghost Pay runs on BNB Chain mainnet through AnomaPay
 and moves real tokens, so start with a small amount. Modules marked Building are not simulated: they show how they will
@@ -20,15 +20,18 @@ work until the real flow ships.
 
 - **Works in wallet apps**: open the link in the browser inside Binance Wallet, MetaMask or OKX Wallet and tap Connect.
   The site waits for late wallet injection and adds BSC Testnet to the wallet if it doesn't know it.
-- **Ghost Route**: open Ghost Route in the sidebar and pick Mixnet or Strict to send the app's RPC, Zama relayer and
+- **Ghost Route**: open Route in the top menu and pick Mixnet or Strict to send the app's RPC, Zama relayer and
   AnomaPay traffic through the Nym mixnet. The page lists every flow and runs a report: your IP address with and without
   the mixnet, and latency for three flows.
 - **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
   The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
   (run in CI) fails if any string is missing from any language.
-- **Learn by doing**: the home page shows what a public chain reveals next to what Ghost Agent seals, walks through one
-  order step by step as you scroll, and **Get started** sets you up one question at a time. Every step ticks off from
-  real wallet state, never from a simulation. Motion is off for visitors who ask for reduced motion.
+- **Learn by doing**: the home page shows the same order list on a normal chain and on Ghost Agent, side by side.
+  Every on-screen step reads real wallet state, never a simulation. Motion is off for visitors who ask for reduced
+  motion.
+- **HTML-in-Canvas**: in browsers that support `<canvas content="drawable">`, the home demo is drawn through a lens
+  (a magnifier on the normal chain, an X-ray showing ciphertext in Ghost mode) and the intro's trade line shatters into
+  sealed bars. The HTML stays real and interactive; other browsers get the plain page.
 
 ## Contracts
 
@@ -114,8 +117,9 @@ To add Ghost Raise (GhostBNB and the Flap Launcher factory, pointed at Flap's Po
 npm run deploy:raise:bscTestnet
 ```
 
-Flap must then enable the printed factory address on its Portal before raises can launch. Until the deployment file
-has a `raiseFactory`, the site keeps Ghost Raise marked as Building. Locally, `npm run deploy:raise:local` (after
+Flap must then enable the printed factory address on its Portal before raises can launch. The site keeps Ghost Raise
+marked as Building until the deployment file has `"raiseEnabled": true`, which you set by hand once Flap confirms. The
+testnet factory is `0xbd509f8f21c7a3f0c3b563cd6d9936e4b68bd285` (GhostBNB `0x700f8c7c81e7b39a78260cecc2d9216f1837a6d0`). Locally, `npm run deploy:raise:local` (after
 `npm run deploy:local`) deploys a mock Portal and enables the factory, so the whole flow works offline.
 
 This writes `web/public/deployments/97.json`, which the website reads. Use a fresh wallet that holds only testnet

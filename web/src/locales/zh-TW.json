@@ -501,7 +501,6 @@
   "BNB faucet": "BNB 水龍頭",
   "How each module works, what stays hidden, and the limits.": "每個模組如何運作、哪些內容保持隱藏，以及限制。",
   "Runs in your browser": "在你的瀏覽器中執行",
-  "BSC Testnet, free tokens": "BSC 測試網，免費代幣",
   "Add test BNB to continue": "新增測試 BNB 以繼續",
   "Get free test tokens": "領取免費測試代幣",
   "Enter an amount": "輸入數量",
@@ -609,5 +608,7 @@
   "Hold at least {n} tBNB to claim. It pays the network fee. You have {b}.": "至少持有 {n} tBNB 才能領取，用於支付網路手續費。你有 {b}。",
   "Hold at least {n} tBNB to claim. You have {b}.": "至少持有 {n} tBNB 才能領取。你有 {b}。",
   "Hold at least {n} tBNB to claim. It pays the network fee.": "至少持有 {n} tBNB 才能領取，用於支付網路手續費。",
-  "Get tBNB": "取得 tBNB"
+  "Get tBNB": "取得 tBNB",
+  "Test tokens. They have no real value.": "測試代幣，沒有實際價值。",
+  "Real tokens. Start with a small amount.": "真實代幣。先用小額試試。"
 }
