@@ -25,7 +25,7 @@ work until the real flow ships.
 - **Ghost Route**: open Route in the top menu and pick Mixnet or Strict to send the app's RPC, Zama relayer and
   AnomaPay traffic through the Nym mixnet. The page lists every flow and runs a report: your IP address with and without
   the mixnet, and latency for three flows.
-- **Seven languages**: English, 简体中文, 한국어, Español, 繁體中文, Tiếng Việt and 日本語, from the header menu.
+- **Six languages**: English, 简体中文, 한국어, Español, Tiếng Việt and 日本語, from the header menu.
   The browser's language is picked automatically, each dictionary loads only when chosen, and `npm run i18n:check`
   (run in CI) fails if any string is missing from any language.
 - **Learn by doing**: the home page shows the same order list on a normal chain and on Ghost Agent, side by side.

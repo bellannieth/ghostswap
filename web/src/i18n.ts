@@ -2,7 +2,7 @@
 // ./locales, loaded on demand so visitors download only the language they read.
 // `npm run i18n:check` fails if any t('…') string in the app is missing from any dictionary.
 
-export type Lang = 'en' | 'zh' | 'ko' | 'es' | 'zh-TW' | 'vi' | 'ja';
+export type Lang = 'en' | 'zh' | 'ko' | 'es' | 'vi' | 'ja';
 
 /** In the order the language menu shows them. `html` is the BCP 47 tag set on <html lang>. */
 export const LANGS: { id: Lang; name: string; flag: string; html: string }[] = [
@@ -10,7 +10,6 @@ export const LANGS: { id: Lang; name: string; flag: string; html: string }[] = [
   { id: 'zh', name: '简体中文', flag: '🇨🇳', html: 'zh-CN' },
   { id: 'ko', name: '한국어', flag: '🇰🇷', html: 'ko' },
   { id: 'es', name: 'Español', flag: '🇪🇸', html: 'es' },
-  { id: 'zh-TW', name: '繁體中文', flag: '🇭🇰', html: 'zh-Hant' },
   { id: 'vi', name: 'Tiếng Việt', flag: '🇻🇳', html: 'vi' },
   { id: 'ja', name: '日本語', flag: '🇯🇵', html: 'ja' },
 ];
@@ -20,13 +19,13 @@ const files = import.meta.glob<Record<string, string>>('./locales/*.json', { imp
 
 function detect(): Lang {
   try {
-    const saved = localStorage.getItem(STORE) as Lang | null;
+    let saved = localStorage.getItem(STORE) as Lang | null;
+    if (saved?.startsWith('zh')) saved = 'zh'; // one Chinese option now; an old Traditional choice reads it
     if (saved && LANGS.some((l) => l.id === saved)) return saved;
   } catch {
     /* storage unavailable */
   }
   const n = navigator.language || 'en';
-  if (/^zh[-_](tw|hk|mo|hant)/i.test(n)) return 'zh-TW';
   const base = n.slice(0, 2).toLowerCase();
   return (LANGS.find((l) => l.id === base)?.id as Lang | undefined) ?? 'en';
 }
