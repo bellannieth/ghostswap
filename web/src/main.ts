@@ -166,6 +166,8 @@ function sealed(handle: Hex | undefined, width = 72, render?: (v: bigint | boole
 }
 
 function toast(html: string, kind: '' | 'err' | 'tx' = '', ms = 6000) {
+  // A feature that failed to load because a deploy replaced its file: the new version fixes it.
+  if (kind === 'err' && STALE_CHUNK.test(html) && reloadOnce()) html = t('A new version of Ghost Agent is out.');
   let box = document.querySelector('.toasts');
   if (!box) {
     box = document.createElement('div');
@@ -661,9 +663,11 @@ function write(fn: string, address: Address, abi: unknown, args: unknown[], valu
   } as Parameters<WalletClient['writeContract']>[0]);
 }
 
+let busySince = 0;
 async function busy(tag: string, fn: () => Promise<unknown>) {
   if (S.busy) return;
   S.busy = tag;
+  busySince = Date.now();
   render();
   try {
     if (current && S.account) {
@@ -1814,6 +1818,7 @@ const homeFromHash = () => !location.hash || location.hash === '#' || location.h
 
 async function boot() {
   await ready;
+  keepFresh();
   initFx();
   S.docs = docsFromHash();
   S.home = homeFromHash();
@@ -1867,7 +1872,6 @@ async function boot() {
       render();
     }
   });
-  await reconnect();
   setInterval(() => {
     S.now = Math.floor(Date.now() / 1000);
     S.chainTime = S.chainTime ? S.chainTime + 1 : 0;
@@ -1886,11 +1890,101 @@ async function boot() {
   }, 1000);
   setInterval(
     () => {
-      if (!S.busy && document.visibilityState === 'visible' && !(document.activeElement instanceof HTMLInputElement))
-        refresh().catch(() => {});
+      if (!S.busy && document.visibilityState === 'visible' && !typing()) refresh().catch(() => {});
     },
     IS_LOCAL ? 3000 : 8000,
   );
+  // Timers first: a wallet that never answers must not stop the page from updating.
+  await reconnect();
+}
+
+// ---------------------------------------------------------------- staying fresh in a tab left open
+// Updates pause only while someone is typing, catch up the moment the tab is back, and a tab that
+// outlived a deploy picks up the new version instead of failing to load the parts it hasn't opened yet.
+
+let lastTyped = 0;
+const typing = () => document.activeElement instanceof HTMLInputElement && Date.now() - lastTyped < 10_000;
+
+/** The hashed entry script this tab runs (production builds only). */
+const runningBuild = () =>
+  document
+    .querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')
+    ?.src.match(/index-[\w-]+\.js/)?.[0];
+
+async function newBuildOut(): Promise<boolean> {
+  const mine = runningBuild();
+  if (!mine) return false;
+  try {
+    const html = await (await fetch(`${import.meta.env.BASE_URL}?v=${Date.now()}`, { cache: 'no-store' })).text();
+    const live = html.match(/assets\/(index-[\w-]+\.js)/)?.[1];
+    return !!live && live !== mine;
+  } catch {
+    return false;
+  }
+}
+
+const STALE_CHUNK = /dynamically imported module|Importing a module script failed|error loading dynamically imported/i;
+const RELOAD_KEY = 'ghostagent:reloaded';
+/** Reload once to pick up a new version; never loop if the reload didn't help. */
+function reloadOnce(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* storage unavailable: still reload */
+  }
+  location.reload();
+  return true;
+}
+
+let updateOffered = false;
+async function checkForUpdate() {
+  if (updateOffered || !(await newBuildOut())) return;
+  // Reload quietly when nothing would be lost; otherwise let the person choose the moment.
+  if (!S.busy && !typing() && !Pay.isOpen() && reloadOnce()) return;
+  updateOffered = true;
+  const el = toast(
+    `${t('A new version of Ghost Agent is out.')} <button class="btn sm" data-reload>${t('Reload')}</button>`,
+    '',
+    0,
+  );
+  el.querySelector('[data-reload]')?.addEventListener('click', () => location.reload());
+}
+
+function keepFresh() {
+  document.addEventListener('input', () => (lastTyped = Date.now()), true);
+  let hiddenAt = 0;
+  const wake = () => {
+    if (document.visibilityState !== 'visible') return;
+    // A wallet request that never answered while the tab slept would keep every button disabled.
+    if (S.busy && busySince && Date.now() - busySince > 2 * 60_000) {
+      S.busy = '';
+      toast(t('Your wallet did not answer. Try again.'), 'err', 8000);
+    }
+    // The site's settings never loaded (offline at start): a fresh start is the only fix.
+    if (!S.dep && S.error) reloadOnce();
+    if (S.dep && !S.busy) refresh().catch(() => {});
+    if (onPay() && Pay.isOpen()) void Pay.refresh();
+    if (hiddenAt && Date.now() - hiddenAt > 60_000) void checkForUpdate();
+    hiddenAt = 0;
+    render();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else wake();
+  });
+  window.addEventListener('online', wake);
+  window.addEventListener('pageshow', (e) => (e as PageTransitionEvent).persisted && wake());
+  setInterval(() => document.visibilityState === 'visible' && void checkForUpdate(), 5 * 60_000);
+  // A part of the app opened for the first time after a deploy no longer exists under its old name.
+  window.addEventListener('vite:preloadError', (e) => {
+    if (reloadOnce()) e.preventDefault();
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const m = String((e.reason as Error)?.message ?? e.reason);
+    if (STALE_CHUNK.test(m)) reloadOnce();
+  });
 }
 
 boot();

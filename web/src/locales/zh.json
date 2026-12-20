@@ -625,5 +625,8 @@
   "Confirm swap": "确认兑换",
   "Getting a price…": "正在获取报价…",
   "Get a price": "获取报价",
-  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "在你的屏蔽余额内兑换。没人能看到是谁兑换的。交易本身（代币和金额）在 BNB Chain 上公开。"
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "在你的屏蔽余额内兑换。没人能看到是谁兑换的。交易本身（代币和金额）在 BNB Chain 上公开。",
+  "A new version of Ghost Agent is out.": "Ghost Agent 有新版本了。",
+  "Reload": "重新加载",
+  "Your wallet did not answer. Try again.": "你的钱包没有响应，请重试。"
 }

@@ -625,5 +625,8 @@
   "Confirm swap": "Confirmar intercambio",
   "Getting a price…": "Obteniendo precio…",
   "Get a price": "Obtener precio",
-  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Intercambia dentro de tu saldo protegido. Nadie puede ver quién intercambió. La operación en sí (tokens y cantidades) es pública en BNB Chain."
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Intercambia dentro de tu saldo protegido. Nadie puede ver quién intercambió. La operación en sí (tokens y cantidades) es pública en BNB Chain.",
+  "A new version of Ghost Agent is out.": "Hay una nueva versión de Ghost Agent.",
+  "Reload": "Recargar",
+  "Your wallet did not answer. Try again.": "Tu billetera no respondió. Inténtalo de nuevo."
 }

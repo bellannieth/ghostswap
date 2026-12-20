@@ -625,5 +625,8 @@
   "Confirm swap": "Xác nhận hoán đổi",
   "Getting a price…": "Đang lấy giá…",
   "Get a price": "Lấy giá",
-  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Hoán đổi ngay trong số dư được che chắn. Không ai thấy được ai đã hoán đổi. Bản thân giao dịch (token và số lượng) công khai trên BNB Chain."
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "Hoán đổi ngay trong số dư được che chắn. Không ai thấy được ai đã hoán đổi. Bản thân giao dịch (token và số lượng) công khai trên BNB Chain.",
+  "A new version of Ghost Agent is out.": "Đã có phiên bản Ghost Agent mới.",
+  "Reload": "Tải lại",
+  "Your wallet did not answer. Try again.": "Ví của bạn không phản hồi. Hãy thử lại."
 }

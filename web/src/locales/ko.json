@@ -625,5 +625,8 @@
   "Confirm swap": "스왑 확정",
   "Getting a price…": "가격 가져오는 중…",
   "Get a price": "가격 받기",
-  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "차폐된 잔액 안에서 스왑합니다. 누가 스왑했는지는 아무도 볼 수 없습니다. 거래 자체(토큰과 금액)는 BNB Chain에 공개됩니다."
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "차폐된 잔액 안에서 스왑합니다. 누가 스왑했는지는 아무도 볼 수 없습니다. 거래 자체(토큰과 금액)는 BNB Chain에 공개됩니다.",
+  "A new version of Ghost Agent is out.": "Ghost Agent 새 버전이 나왔습니다.",
+  "Reload": "새로고침",
+  "Your wallet did not answer. Try again.": "지갑이 응답하지 않았습니다. 다시 시도하세요."
 }

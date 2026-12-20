@@ -625,5 +625,8 @@
   "Confirm swap": "スワップを確定",
   "Getting a price…": "価格を取得中…",
   "Get a price": "価格を取得",
-  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "シールド残高の中でスワップします。誰がスワップしたかは誰にも見えません。取引自体（トークンと金額）は BNB Chain 上で公開されます。"
+  "Swaps inside your shielded balance. Nobody can see who swapped. The trade itself (tokens and amounts) is public on BNB Chain.": "シールド残高の中でスワップします。誰がスワップしたかは誰にも見えません。取引自体（トークンと金額）は BNB Chain 上で公開されます。",
+  "A new version of Ghost Agent is out.": "Ghost Agent の新しいバージョンがあります。",
+  "Reload": "再読み込み",
+  "Your wallet did not answer. Try again.": "ウォレットが応答しませんでした。もう一度お試しください。"
 }
